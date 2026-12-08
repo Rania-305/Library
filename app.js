@@ -1,0 +1,355 @@
+// The page: search, shelf and Read Next screens.
+
+// name = what you see, query = what gets sent to Open Library
+const TOPICS = [
+  { name: "Islamic history", query: "islamic history" },
+  { name: "Seerah", query: "seerah" },
+  { name: "Ottoman Empire", query: "ottoman empire" },
+  { name: "Business", query: "business" },
+  { name: "Startups", query: "startups" },
+];
+
+const STATUSES = { want: "Want to read", reading: "Reading", finished: "Finished", quit: "Quit" };
+
+let shelf = [];          // books the user saved
+let results = [];        // latest search results, in best-match order
+let shelfFilter = "all";
+let editingBook = null;  // the book open in the dialog
+
+const $ = (id) => document.getElementById(id);
+
+// Makes an element. Using textContent (not innerHTML) keeps book data from
+// Open Library from ever running as code.
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+// ---------- Search ----------
+
+let searchTimer;
+let currentRequest;
+
+async function search(query) {
+  clearTimeout(searchTimer);
+  if (currentRequest) currentRequest.abort(); // drop the older search
+  const request = (currentRequest = new AbortController());
+
+  query = query.trim();
+  if (!query) {
+    results = [];
+    renderSearch("Type something or pick a topic.");
+    return;
+  }
+
+  const topic = TOPICS.find((t) => t.query === query.toLowerCase() || t.name.toLowerCase() === query.toLowerCase());
+  renderTopicButtons(topic);
+  $("search-status").textContent = "Searching…";
+
+  const params = new URLSearchParams({
+    q: query,
+    fields: "key,title,author_name,first_publish_year,cover_i,edition_count",
+    limit: 30,
+  });
+
+  try {
+    const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: request.signal });
+    if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
+    const data = await response.json();
+
+    results = data.docs.map((doc) => ({
+      key: doc.key,
+      title: doc.title,
+      authors: doc.author_name || [],
+      year: doc.first_publish_year || null,
+      coverId: doc.cover_i || null,
+      editions: doc.edition_count || 0,
+      topic: topic ? topic.name : "",
+    }));
+
+    const count = data.numFound.toLocaleString();
+    renderSearch(
+      data.numFound === 0 ? `No books found for "${query}". Try fewer words.`
+      : data.numFound > results.length ? `${count} books found, showing the top ${results.length}`
+      : `${count} ${data.numFound === 1 ? "book" : "books"} found`
+    );
+    renderNext();
+  } catch (error) {
+    if (error.name === "AbortError") return; // a newer search took over
+    console.error(error);
+    results = [];
+    renderSearch("Couldn't reach Open Library. Check your connection and search again.");
+  }
+}
+
+// Wait until typing pauses, so we don't send a request for every letter.
+$("search-input").addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  const query = $("search-input").value;
+  if (query.trim().length < 3) return;
+  searchTimer = setTimeout(() => search(query), 500);
+});
+
+$("search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  search($("search-input").value);
+});
+
+$("sort-select").addEventListener("change", () => renderSearch());
+
+function sortResults() {
+  const sorted = [...results];
+  const by = $("sort-select").value;
+  // Books with no year go last either way.
+  if (by === "newest") sorted.sort((a, b) => (b.year ?? -Infinity) - (a.year ?? -Infinity) || 0);
+  if (by === "oldest") sorted.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity) || 0);
+  if (by === "editions") sorted.sort((a, b) => b.editions - a.editions);
+  return sorted;
+}
+
+function renderTopicButtons(activeTopic) {
+  $("topic-buttons").replaceChildren(
+    ...TOPICS.map((topic) =>
+      pill(topic.name, topic === activeTopic, () => {
+        $("search-input").value = topic.name;
+        search(topic.query);
+      })
+    )
+  );
+}
+
+function renderSearch(message) {
+  if (message) $("search-status").textContent = message;
+  $("results").replaceChildren(
+    ...sortResults().map((book) => {
+      const card = make("article", "book-card");
+      card.append(cover(book), bookInfo(book), saveButton(book));
+      return card;
+    })
+  );
+}
+
+// ---------- Shared pieces ----------
+
+function pill(label, active, onClick) {
+  const button = make("button", "pill", label);
+  button.type = "button";
+  button.setAttribute("aria-pressed", active);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function cover(book) {
+  const box = make("div", "cover");
+  const fallback = () => box.replaceChildren(make("span", "", book.title));
+  if (!book.coverId) {
+    fallback();
+    return box;
+  }
+  const img = make("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.addEventListener("error", fallback);
+  img.src = `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg`;
+  box.append(img);
+  return box;
+}
+
+function bookInfo(book) {
+  const info = make("div", "book-info");
+  info.append(make("h3", "", book.title));
+  info.append(make("p", "", book.authors.slice(0, 2).join(", ") || "Unknown author"));
+  const details = [book.year, `${book.editions} ${book.editions === 1 ? "edition" : "editions"}`];
+  info.append(make("p", "muted", details.filter(Boolean).join(", ")));
+  return info;
+}
+
+// Shows "Save", or the current status if the book is already on the shelf.
+function saveButton(book) {
+  const saved = shelf.find((b) => b.key === book.key);
+  const button = make("button", saved ? `button status ${saved.status}` : "button quiet", saved ? STATUSES[saved.status] : "Save");
+  button.type = "button";
+  button.setAttribute("aria-label", `${saved ? STATUSES[saved.status] + ", edit" : "Save"}: ${book.title}`);
+  button.addEventListener("click", () => openDialog(saved || book));
+  return button;
+}
+
+function emptyMessage(text) {
+  const box = make("div", "empty");
+  const link = make("a", "button", "Find a book");
+  link.href = "#search";
+  box.append(make("p", "", text), link);
+  return box;
+}
+
+// ---------- My shelf ----------
+
+function renderShelf() {
+  const stats = getStats(shelf);
+  $("stat-month").textContent = stats.finishedThisMonth;
+  $("stat-topic").textContent = stats.topTopic || "None yet";
+  $("stat-quit").textContent =
+    stats.quitPercent === null ? "None yet" : `${stats.quitPercent}% quit, ${100 - stats.quitPercent}% finished`;
+
+  const filters = { all: "All", ...STATUSES };
+  $("shelf-filters").replaceChildren(
+    ...Object.entries(filters).map(([status, label]) => {
+      const count = status === "all" ? shelf.length : shelf.filter((b) => b.status === status).length;
+      return pill(`${label} ${count}`, status === shelfFilter, () => {
+        shelfFilter = status;
+        renderShelf();
+      });
+    })
+  );
+
+  const books = shelf.filter((b) => shelfFilter === "all" || b.status === shelfFilter);
+  if (!books.length) {
+    $("shelf-list").replaceChildren(
+      emptyMessage(shelf.length ? `No books under "${filters[shelfFilter]}" yet.` : "Your shelf is empty. Save a book you've read and note what you thought of it.")
+    );
+    return;
+  }
+  $("shelf-list").replaceChildren(
+    ...books.map((book) => {
+      const row = bookRow(book);
+      if (book.reason) row.querySelector(".book-info").append(make("p", "reason", `“${book.reason}”`));
+      return row;
+    })
+  );
+}
+
+function bookRow(book) {
+  const row = make("article", "book-row");
+  row.append(cover(book), bookInfo(book), saveButton(book));
+  return row;
+}
+
+// ---------- Read next ----------
+
+function renderNext() {
+  const ranked = rankBooks(shelf, results);
+  if (!ranked.length) {
+    $("next-top").replaceChildren(emptyMessage("Save a few books or run a search, and your ranked list will show up here."));
+    $("next-list").replaceChildren();
+    return;
+  }
+
+  const [top, ...rest] = ranked;
+  const pick = make("article", "top-pick");
+  const info = bookInfo(top.book);
+  const why = make("p", "why", explainPick(top));
+  info.append(why, saveButton(top.book));
+  pick.append(cover(top.book), info);
+  $("next-top").replaceChildren(pick);
+
+  // Only ask the model when this screen is open, so searching costs nothing.
+  if (location.hash === "#next") {
+    askWhy(top, shelf)
+      .then((answer) => { if (answer) why.textContent = answer; })
+      .catch((error) => console.error(error)); // the instant explanation stays
+  }
+
+  $("next-list").replaceChildren(
+    ...rest.slice(0, 9).map((item) => {
+      const row = bookRow(item.book);
+      if (item.reasons.length) row.querySelector(".book-info").append(make("p", "reason", item.reasons.join(" ")));
+      return row;
+    })
+  );
+}
+
+// ---------- Save / edit dialog ----------
+
+function openDialog(book) {
+  editingBook = book;
+  const isSaved = shelf.some((b) => b.key === book.key);
+
+  $("dialog-title").textContent = book.title;
+  $("dialog-author").textContent = book.authors.slice(0, 2).join(", ") || "Unknown author";
+
+  $("status-options").replaceChildren(
+    ...Object.entries(STATUSES).map(([value, text]) => {
+      const label = make("label");
+      const radio = make("input");
+      radio.type = "radio";
+      radio.name = "status";
+      radio.value = value;
+      radio.checked = value === (book.status || "want");
+      label.append(radio, make("span", "", text));
+      return label;
+    })
+  );
+
+  $("topic-select").replaceChildren(new Option("Other", ""), ...TOPICS.map((t) => new Option(t.name, t.name)));
+  $("topic-select").value = book.topic || "";
+  $("reason-input").value = book.reason || "";
+  $("remove-button").hidden = !isSaved;
+  $("book-dialog").showModal();
+}
+
+$("book-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = new FormData($("book-form")).get("status");
+  const book = {
+    ...editingBook,
+    status,
+    topic: $("topic-select").value,
+    reason: $("reason-input").value.trim(),
+    // Keep the original finish date if it was already finished.
+    finishedAt: status === "finished" ? editingBook.finishedAt || new Date().toISOString() : null,
+  };
+  await updateShelf([book, ...shelf.filter((b) => b.key !== book.key)]);
+});
+
+$("remove-button").addEventListener("click", () => updateShelf(shelf.filter((b) => b.key !== editingBook.key)));
+$("cancel-button").addEventListener("click", () => $("book-dialog").close());
+
+async function updateShelf(newShelf) {
+  try {
+    await saveShelf(newShelf);
+  } catch (error) {
+    console.error(error);
+    alert("That didn't save. Please try again.");
+    return;
+  }
+  shelf = newShelf;
+  $("book-dialog").close();
+  renderSearch();
+  renderShelf();
+  renderNext();
+}
+
+// ---------- Switching screens ----------
+
+function showView() {
+  const names = ["search", "shelf", "next"];
+  const current = names.includes(location.hash.slice(1)) ? location.hash.slice(1) : "search";
+  for (const name of names) {
+    $(`view-${name}`).hidden = name !== current;
+    const link = document.querySelector(`nav a[href="#${name}"]`);
+    if (name === current) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", () => {
+  showView();
+  renderNext(); // opening Read next asks the model about the top pick
+});
+
+// ---------- Start ----------
+
+async function start() {
+  shelf = await loadShelf();
+  showView();
+  renderTopicButtons();
+  renderShelf();
+  renderNext();
+  $("search-input").value = TOPICS[0].name;
+  search(TOPICS[0].query);
+}
+
+start();

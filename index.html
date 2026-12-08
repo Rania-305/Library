@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <a class="logo" href="#search">Library</a>
+    <nav aria-label="Main">
+      <a href="#search">Search</a>
+      <a href="#shelf">My shelf</a>
+      <a href="#next">Read next</a>
+    </nav>
+    <!-- TODO (login): replace with a Log in button / the user's name -->
+    <span class="account">Saved on this device</span>
+  </header>
+
+  <main>
+
+    <!-- SEARCH -->
+    <section id="view-search" class="view">
+      <h1>Find a book</h1>
+      <form id="search-form" role="search">
+        <label class="sr-only" for="search-input">Topic, title or author</label>
+        <input id="search-input" type="search" placeholder="Topic, title or author" autocomplete="off">
+        <button class="button" type="submit">Search</button>
+      </form>
+
+      <div id="topic-buttons" class="pills" role="group" aria-label="Topics"></div>
+
+      <div class="results-bar">
+        <p id="search-status" role="status"></p>
+        <label>Sort
+          <select id="sort-select">
+            <option value="relevance">Best match</option>
+            <option value="newest">Newest</option>
+            <option value="oldest">Oldest</option>
+            <option value="editions">Most editions</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="results" class="book-grid"></div>
+    </section>
+
+    <!-- MY SHELF -->
+    <section id="view-shelf" class="view" hidden>
+      <h1>My shelf</h1>
+      <dl class="stats">
+        <div><dt>Finished this month</dt><dd id="stat-month"></dd></div>
+        <div><dt>Most-read topic</dt><dd id="stat-topic"></dd></div>
+        <div><dt>Quit vs. finished</dt><dd id="stat-quit"></dd></div>
+      </dl>
+      <div id="shelf-filters" class="pills" role="group" aria-label="Filter by status"></div>
+      <div id="shelf-list" class="book-rows"></div>
+    </section>
+
+    <!-- READ NEXT -->
+    <section id="view-next" class="view" hidden>
+      <h1>Read next</h1>
+      <div id="next-top"></div>
+      <div id="next-list" class="book-rows"></div>
+    </section>
+
+  </main>
+
+  <footer>Book data from <a href="https://openlibrary.org">Open Library</a></footer>
+
+  <!-- SAVE / EDIT A BOOK -->
+  <dialog id="book-dialog" aria-labelledby="dialog-title">
+    <form id="book-form">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-author" class="muted"></p>
+
+      <fieldset>
+        <legend>Status</legend>
+        <div id="status-options" class="status-options"></div>
+      </fieldset>
+
+      <label for="topic-select">Topic</label>
+      <select id="topic-select"></select>
+
+      <label for="reason-input">Why? <span class="muted">One line</span></label>
+      <input id="reason-input" type="text" maxlength="140" placeholder="Loved the storytelling">
+
+      <div class="dialog-buttons">
+        <button id="remove-button" class="button quiet" type="button">Remove</button>
+        <span class="spacer"></span>
+        <button id="cancel-button" class="button quiet" type="button">Cancel</button>
+        <button class="button" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="storage.js"></script>
+  <script src="recommend.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
