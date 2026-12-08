@@ -91,7 +91,7 @@ export default {
         headers: {
           // The key comes from Vercel's settings (Settings > Environment Variables),
           // never from a file in the repo.
-          "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+          "Authorization": `Bearer ${process.env.Open_router}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
