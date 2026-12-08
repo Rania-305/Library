@@ -476,6 +476,10 @@ function buildHall() {
   add("woodLight", new THREE.TorusGeometry(1.85, 0.16, 8, 40), 0, 10.4, DOOR_Z + 0.1);
   add("wood", new THREE.TorusGeometry(0.8, 0.07, 6, 32), 0, 10.4, DOOR_Z + 0.1);
   glows.push([0, 10.4, DOOR_Z + 0.4]);
+  // ...and one to match over the arch you came in by
+  add("window", new THREE.CircleGeometry(1.8, 40), 0, 9.4, -0.36, Math.PI);
+  add("woodLight", new THREE.TorusGeometry(1.85, 0.16, 8, 40), 0, 9.4, -0.4);
+  add("wood", new THREE.TorusGeometry(0.8, 0.07, 6, 32), 0, 9.4, -0.4);
 
   // Paints a brass plate with a title and a smaller line under it.
   function plate(title, line) {
@@ -571,8 +575,6 @@ function buildHall() {
     add("light", new THREE.SphereGeometry(0.1, 10, 8), x, 3.2, DOOR_Z + 0.3);
   }
 
-  addPlate("Front desk", "", 4.3, 0.52, -3.03, 1.5);          // seen on the way back
-  addPlate("Front desk", "", 2.96, 0.52, -3.65, 0.9, -Math.PI / 2); // seen from the aisle
   addPlate("Front desk", "", 4.3, 2.35, -3.65, 1.6);
   for (const x of [3.6, 5]) add("brass", new THREE.CylinderGeometry(0.02, 0.02, 1.2, 6), x, 1.7, -3.68);
 
@@ -680,11 +682,11 @@ function buildHall() {
   joinPieces(solid);
 
   const floor = new THREE.Mesh(
-    scaleTexture(new THREE.PlaneGeometry(18, 46), [[6, 15.3]]),
+    scaleTexture(new THREE.PlaneGeometry(18, 48), [[6, 16]]),
     new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.45, transparent: true, opacity: 0.8 })
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.z = -6;
+  floor.position.z = -7;
   scene.add(floor);
   for (const x of [-2, 2]) { // pale lines that lead you to the doors
     const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 24), new THREE.MeshLambertMaterial({ color: "#b89b6c" }));

@@ -81,17 +81,16 @@ Once login is built:
 
 ## How Read Next scoring works
 
-The rules are in `recommend.js`. Candidates are *Want to read* books plus unsaved books from the latest search. Each starts at 0:
+The rules are in `recommend.js`. Candidates are *Want to read* books plus unsaved books from the latest search the person made. The "Business" search that runs when the site loads doesn't count. Each starts at 0:
 
 | For each saved book that is... | Points |
 |---|---|
 | Finished, with a shared author | +3 |
 | Quit, with a shared author | -3 |
-| Finished or Reading, in the same topic | +1, up to +3 total |
 
-The highest score wins, and more editions breaks ties. Reasons people type don't affect the score; only DeepSeek will use them.
+The highest score wins. Ties go to *Want to read* books first, then to the book with more editions. Topics don't affect the ranking or the explanation. Reasons people type don't affect the score; only DeepSeek will use them.
 
-**Known limit:** a search result only has a topic if the search matched a topic button, such as "Startups". The book keeps that topic when saved. Other books have no topic, so they can't earn topic points.
+**Known limit:** a book only has a topic if it was found by a search that matched a topic button, such as "Startups". The book keeps that topic when saved. Other books don't count toward the "most-read topic" stat.
 
 ## Data and privacy
 
@@ -139,6 +138,6 @@ Each saved book has:
 ## Open questions for the owner
 
 1. **Books already in localStorage:** copy them to the account at first login, or start fresh? Until decided, don't delete them. **(Assumption)** *Needed before step 5.*
-2. **What goes to DeepSeek:** people's reasons would go to another company. Is that okay, and should testers be told? Suggested: send only book titles, authors, topics, statuses and reasons, never names or emails. **(Assumption)** *Needed before step 3.*
+2. **What goes to DeepSeek:** people's reasons would go to another company. Is that okay, and should testers be told? Suggested: send only book titles, authors, statuses and reasons, never names or emails. **(Assumption)** *Needed before step 3.*
 3. **Deadline:** due soon; exact date not given.
 4. **Old books:** marking any book Finished dates it today, so logging past reads inflates "finished this month". Leave it, or ask for a date?

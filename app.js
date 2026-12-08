@@ -23,6 +23,7 @@ const ICONS = { want: "○", reading: "◐", finished: "✓", quit: "⊘" };
 let shelf = [];          // books the user saved
 let shelfState = "loading"; // then "ready" or "failed"
 let results = [];        // latest search results, in best-match order
+let ownResults = [];     // the same, but only from searches the reader made (for Read Next)
 let shelfFilter = "all";
 let folderFilter = "";   // a folder name, or "" for all folders
 let editingBook = null;  // the book open in the dialog
@@ -42,15 +43,17 @@ function make(tag, className, text) {
 
 let searchTimer;
 let currentRequest;
+let startingSearch = false; // is the latest search the one the site runs by itself on load?
 
-async function search(query) {
+async function search(query, isStarting = false) {
+  startingSearch = isStarting;
   clearTimeout(searchTimer);
   if (currentRequest) currentRequest.abort(); // drop the older search
   const request = (currentRequest = new AbortController());
 
   query = query.trim();
   if (!query) {
-    results = [];
+    results = ownResults = [];
     renderSearch("Type something or pick a topic.");
     return;
   }
@@ -87,6 +90,8 @@ async function search(query) {
       topic: topic ? topic.name : "",
     }));
 
+    if (!isStarting) ownResults = results;
+
     const count = data.numFound.toLocaleString();
     renderSearch(
       results.length === 0 ? `No books found for "${query}". Try fewer words.`
@@ -97,7 +102,7 @@ async function search(query) {
   } catch (error) {
     if (error.name === "AbortError") return; // a newer search took over
     console.error(error);
-    results = [];
+    results = ownResults = [];
     renderSearch("We couldn't reach the catalog. Check your connection and search again.");
   }
 }
@@ -116,7 +121,7 @@ $("search-form").addEventListener("submit", (event) => {
 });
 
 // Open Library does most of the hiding, so ticking the box means searching again.
-$("show-textbooks").addEventListener("change", () => search($("search-input").value));
+$("show-textbooks").addEventListener("change", () => search($("search-input").value, startingSearch));
 
 $("sort-select").addEventListener("change", () => renderSearch());
 
@@ -312,7 +317,7 @@ function renderNext() {
     $("next-list").replaceChildren();
     return;
   }
-  const ranked = rankBooks(shelf, results);
+  const ranked = rankBooks(shelf, ownResults);
   renderDesk(ranked[0]?.book);
   if (!ranked.length) {
     $("next-top").replaceChildren(emptyMessage("Save a few books and we'll pick your next read."));
@@ -596,7 +601,7 @@ async function start() {
   renderTopicButtons();
   await openShelf();
   $("search-input").value = TOPICS[0].name;
-  search(TOPICS[0].name);
+  search(TOPICS[0].name, true); // fills the Search page, but stays out of Read Next
 }
 
 start();

@@ -259,8 +259,14 @@ html:has(.at-home) { scrollbar-gutter: auto; }
 
 @media (max-width: 52rem) {
   .walk-bar { justify-content: center; padding: .6rem; text-align: center; }
-  .walk-links { order: -1; display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .walk-help { width: 100%; }
-  .walk-desk { bottom: 14rem; }
+  .walk-links { order: -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; width: 100%; }
+  .walk-links > * { padding-inline: .2rem !important; font-size: .9375rem; line-height: 1.2; }
+  .walk-help { width: 100%; font-size: .875rem; }
+  .walk.moved .walk-help { display: none; }
   .scene:not(.walking) #walk-on { position: static; display: flex; margin: 0 auto .75rem; }
+}
+@media (max-height: 32rem) {
+  .walk-title { top: 4%; }
+  .walk-help { display: none; }
+  .walk-links { width: auto; }
 }

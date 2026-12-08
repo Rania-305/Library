@@ -4,8 +4,6 @@
 const POINTS = {
   finishedAuthor: 3, // for each book you finished by this author
   quitAuthor: -3,    // for each book you quit by this author
-  topic: 1,          // for each book you've finished or are reading in this topic
-  topicMax: 3,       // so one favourite topic can't outweigh everything
 };
 
 // Scores one book. Returns { book, score, reasons }.
@@ -15,33 +13,30 @@ function scoreBook(book, shelf) {
 
   const finished = shelf.filter((b) => b.status === "finished" && sharesAuthor(b));
   const quit = shelf.filter((b) => b.status === "quit" && sharesAuthor(b));
-  const sameTopic = shelf.filter(
-    (b) => book.topic && b.topic === book.topic && (b.status === "finished" || b.status === "reading")
-  );
 
   const score =
     finished.length * POINTS.finishedAuthor +
-    quit.length * POINTS.quitAuthor +
-    Math.min(sameTopic.length * POINTS.topic, POINTS.topicMax);
+    quit.length * POINTS.quitAuthor;
 
   const reasons = [];
   if (finished.length) reasons.push(`You finished "${finished[0].title}" by the same author.`);
   if (quit.length) reasons.push(`You quit "${quit[0].title}" by the same author.`);
-  if (sameTopic.length) reasons.push(`It matches your reading in ${book.topic}.`);
 
   return { book, score, reasons };
 }
 
-// Want-to-read books + latest search results, best first.
+// Want-to-read books + the reader's latest search results, best first.
+// Ties go to want-to-read books, then to the book with more editions.
 function rankBooks(shelf, searchResults) {
   const savedKeys = shelf.map((b) => b.key);
   const candidates = [
     ...shelf.filter((b) => b.status === "want"),
     ...searchResults.filter((b) => !savedKeys.includes(b.key)),
   ];
+  const wanted = (b) => (b.status === "want" ? 1 : 0);
   return candidates
     .map((book) => scoreBook(book, shelf))
-    .sort((a, b) => b.score - a.score || b.book.editions - a.book.editions);
+    .sort((a, b) => b.score - a.score || wanted(b.book) - wanted(a.book) || b.book.editions - a.book.editions);
 }
 
 function getStats(shelf) {
@@ -71,7 +66,9 @@ function getStats(shelf) {
 
 // The instant explanation: shown while the model writes, or if it can't be reached.
 function explainPick(pick) {
-  return pick.reasons.join(" ") || "Nothing in your history points either way yet. This is the most widely published option.";
+  if (pick.reasons.length) return pick.reasons.join(" ");
+  return "You haven't finished or quit anything by this author yet. " +
+    (pick.book.status === "want" ? "It's on your Want to read list." : "This is the most widely published option.");
 }
 
 // Answers we already have, so the same question is never paid for twice.
@@ -85,11 +82,11 @@ async function askWhy(pick, shelf) {
 
   const describe = (b) => `"${b.title}" by ${b.authors.slice(0, 2).join(", ") || "unknown author"}`;
   const prompt = [
-    `Recommended book: ${describe(pick.book)}${pick.book.topic ? `, topic: ${pick.book.topic}` : ""}`,
+    `Recommended book: ${describe(pick.book)}`,
     pick.book.reason ? `The reader's note on it: ${pick.book.reason}` : "",
     "Reading history, latest first:",
     ...history.slice(0, 20).map((b) =>
-      `- ${b.status}: ${describe(b)}${b.topic ? `, topic: ${b.topic}` : ""}${b.reason ? `. Reader's reason: ${b.reason}` : ""}`
+      `- ${b.status}: ${describe(b)}${b.reason ? `. Reader's reason: ${b.reason}` : ""}`
     ),
   ].filter(Boolean).join("\n");
 
