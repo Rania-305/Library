@@ -492,10 +492,10 @@ function buildHall() {
       g.textAlign = "center";
       g.fillStyle = "#f6dd94";
       let size = 112;
-      do { g.font = `700 ${size}px Constantia, Palatino, Georgia, serif`; size -= 6; } while (g.measureText(title).width > w - 70);
+      do { g.font = `${size}px "Goudy Bookletter 1911", Georgia, serif`; size -= 6; } while (g.measureText(title).width > w - 70);
       g.fillText(title, w / 2, line ? 118 : 146);
       g.fillStyle = "#faf4e4";
-      g.font = "46px Constantia, Palatino, Georgia, serif";
+      g.font = '46px "Goudy Bookletter 1911", Georgia, serif';
       if (line) g.fillText(line, w / 2, 184);
     });
     return texture;
@@ -614,7 +614,7 @@ function buildHall() {
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.fillStyle = book.color === "#d8c39a" ? "#24150c" : "#fff8e6";
-        g.font = "700 44px Constantia, Palatino, Georgia, serif";
+        g.font = '44px "Goudy Bookletter 1911", Georgia, serif';
         let text = book.title;
         while (g.measureText(text).width > 350 && text.length > 4) text = text.slice(0, -2).trimEnd() + "…";
         g.fillText(text, 0, 0);
@@ -659,7 +659,7 @@ function buildHall() {
       g.lineWidth = 5;
       g.strokeRect(14, 14, w - 28, h - 28);
       g.fillStyle = "#faf4e4";
-      g.font = "700 30px Constantia, Palatino, Georgia, serif";
+      g.font = '30px "Goudy Bookletter 1911", Georgia, serif';
       let line = "", y = 80;
       for (const word of book.title.split(" ")) {
         if (line && g.measureText(`${line} ${word}`).width > w - 64) { g.fillText(line, 32, y); line = ""; y += 38; }

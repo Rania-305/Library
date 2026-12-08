@@ -68,6 +68,8 @@ const Walk = (() => {
 
   async function build() {
     await loadThree();
+    // The signs are painted once, so their font has to be ready first.
+    await document.fonts.load('40px "Goudy Bookletter 1911"').catch(() => {});
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;

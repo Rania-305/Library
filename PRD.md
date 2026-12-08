@@ -17,7 +17,7 @@ Testers love the experience, and walking into the library feels memorable. **Whe
 Watch a tester use the site without helping them:
 
 - [ ] They react to the library, or explore it, before being told what to do.
-- [ ] They work out that objects are clickable and open one.
+- [ ] They work out how to walk, and go through a door.
 - [ ] They find a book and save it with a reason.
 - [ ] They open Read Next and can say why the top book was picked.
 - [ ] They find their way back to the library.
@@ -25,19 +25,20 @@ Watch a tester use the site without helping them:
 
 ## Features in v1
 
-### 1. Library landing page: new
+### 1. Library landing page: built
 
-A full-screen illustrated library at `#home`, the default page. Clicking an object opens a feature:
+A full-screen 3D library at `#home`, the default page. You walk around it and go through a door to open a feature. If 3D can't run, the device asks for reduced motion, or the person prefers it, a drawn room with clickable objects shows instead.
 
-| Object | Opens |
-|---|---|
-| Card catalog | `#search` |
-| Bookcase | `#shelf` |
-| Reading desk | `#next` |
-| Front desk | Log in / log out dialog (no route) |
+| Opens | In the 3D library | In the drawn room |
+|---|---|---|
+| `#search` | Search door | Card catalog |
+| `#shelf` | My Shelf door | Bookcase |
+| `#next` | Read Next door | Reading desk |
+| Log in / log out dialog (no route) | Front desk | Front desk |
 
+- Links to all four are always on screen in 3D, so walking is never required.
 - Opening the site with no route, or an unknown one, shows `#home`. (Today it shows `#search`.)
-- All four objects work by mouse, touch and keyboard.
+- All four work, in both rooms, by mouse, touch and keyboard.
 - Every other page has a way back to `#home`, and the browser Back button works.
 
 ### 2. Log in and own shelf: new, built last
@@ -56,10 +57,12 @@ Once login is built:
 ### 3. Search: built, needs restyling
 
 - Typing at least 3 letters searches after a half-second pause; Enter searches right away.
-- Results show cover, title, author, year, edition count and the total found (up to 30 books shown).
-- Five topic buttons each run a new search. They don't filter the current results. They search Open Library's subject tags, so results stay on topic; "Startups" uses the "entrepreneurship" tag.
+- Results show cover, title, author, year, edition count and the total found.
+- Results come 30 to a page, with Previous and Next buttons when there is more than one page.
+- Five topic buttons each run a new search. They don't filter the current results. They search Open Library's subject tags, so results stay on topic; "Startups" uses the "entrepreneurship" tag. They leave out books tagged as fiction, and alternate popular books from the last 10 years with popular older ones. "Popular" means saved by many Open Library readers.
+- Typed searches start from Open Library's best matches, then favor books with more readers, newer books, books with many editions, and exact title matches.
 - Textbooks and study guides are hidden by default, using Open Library's tags plus giveaway words like "SparkNotes". A "Show textbooks" checkbox brings them back by searching again. Untagged textbooks can still appear.
-- Sort by best match, newest, oldest or most editions. Sorting only reorders the books already loaded.
+- Sort by best match, newest, oldest or most editions. Sorting only reorders the page on screen.
 
 ### 4. Save a book: built, needs restyling (database comes with login)
 
@@ -72,23 +75,41 @@ Once login is built:
 - Filter books by status, with a count for each, and by folder. Folders and reasons appear under books.
 - Stats show books finished this month, most-read topic, and quit vs. finished percentages.
 
-### 6. Read Next: ranking built, needs restyling; DeepSeek text is new
+### 6. Read Next: built
 
 - Shows one top pick and up to nine more, ranked as described below.
 - The top pick shows the rule-based reason immediately, then swaps in DeepSeek's explanation when it arrives.
-- DeepSeek explains the pick; it never changes the ranking.
-- DeepSeek is called only when someone is on `#next` with at least one saved book, and the pick or their shelf has changed. **(Assumption)** Today `renderNext()` runs after every search, so don't simply put the call there.
+- DeepSeek explains the top pick; it never changes this ranking. It can suggest other books through the librarian (features 7 and 8).
+- The explanation is requested only when someone is on `#next` with at least one saved book, and the pick or their shelf has changed. **(Assumption)** `renderNext()` also runs after every save, on any page, so it checks the route before asking.
+
+### 7. Ask the librarian: built
+
+A box at the top of Read Next, for finding books the ranking can't.
+
+- People type what they're in the mood for, or leave it blank to go by their shelf. With no question and no saved books, it asks for one or the other.
+- DeepSeek suggests eight books from the question, the shelf and people's reasons.
+- The site looks them up in Open Library and drops any it can't find (models sometimes invent books) and any already saved. Up to five are shown, each with a reason and a Save button.
+- Books first published before 1970 go last, so they may miss the five, unless the person asks for literature, classics, poetry, plays, or older books or authors. DeepSeek decides whether they did.
+- The ranked list stays below, and still works if DeepSeek is down.
+
+### 8. Chat corner: built
+
+An "Ask a librarian" button in the corner of every page opens a small chat about books.
+
+- Each question can be up to 100 words, with a live word count. Longer ones aren't sent.
+- The librarian only talks about books. Its suggestions are checked, ordered and can be saved, as in feature 7.
+- The chat remembers recent messages until the page is reloaded. It isn't stored.
 
 ## How Read Next scoring works
 
-The rules are in `recommend.js`. Candidates are *Want to read* books plus unsaved books from the latest search the person made. The "Business" search that runs when the site loads doesn't count. Each starts at 0:
+The rules are in `recommend.js`. Candidates are the books saved as *Want to read*; search results never appear unless saved. Each starts at 0:
 
 | For each saved book that is... | Points |
 |---|---|
 | Finished, with a shared author | +3 |
 | Quit, with a shared author | -3 |
 
-The highest score wins. Ties go to *Want to read* books first, then to the book with more editions. Topics don't affect the ranking or the explanation. Reasons people type don't affect the score; only DeepSeek will use them.
+Books first published before 1970 rank below all others, whatever their score; books with no known year don't count as old. Within each group, the highest score wins. Ties go to the book with more editions. Topics don't affect the ranking or the explanation. Reasons people type don't affect the score; only DeepSeek uses them.
 
 **Known limit:** a book only has a topic if it was found by a search that matched a topic button, such as "Startups". The book keeps that topic when saved. Other books don't count toward the "most-read topic" stat.
 
@@ -105,7 +126,7 @@ Each saved book has:
 
 **Technical setup:** plain HTML, CSS and JavaScript, hosted on Vercel. The Vercel function `api/ask.js` calls DeepSeek through OpenRouter. Its key lives only in Vercel's environment variables, never in browser code or Git. Supabase handles login and the database when that step is built.
 
-**Known risk:** anyone who finds `/api/ask` can use up the key. Before sharing the site, limit how often it can be called. Once login exists, also require it.
+**Known risk:** anyone who finds `/api/ask` can use up the key. It allows each visitor 15 calls a minute, but Vercel may run several copies that count separately, so before sharing the site, also add a rate limit in Vercel's Firewall settings. Once login exists, also require it.
 
 **Save one book at a time.** The comment in `storage.js` says only its two functions need to change, but `saveShelf` replaces the whole shelf. In a database, that could erase books after a failed load or when two devices are open. Add, update or remove single rows instead, which also means changing `updateShelf` in `app.js`.
 
@@ -113,8 +134,10 @@ Each saved book has:
 
 | Problem | What the user sees | Today |
 |---|---|---|
-| Open Library is down | A message asking them to search again; the rest of the site works | Built |
-| DeepSeek is down or slow | The rule-based reason stays; no error | Rule-based reasons built |
+| Open Library is down | A message asking them to search again (turning pages keeps the current page, so they can retry); the rest of the site works | Built |
+| DeepSeek is down or slow (top pick) | The rule-based reason stays; no error | Built |
+| DeepSeek is down or slow (librarian, chat) | A message to try again; their question is kept | Built |
+| Someone asks too often | "The librarian is busy. Wait a minute, then try again." | Built |
 | A save fails | "That didn't save"; the dialog stays open with their text | Built as a browser alert; restyle |
 | The shelf won't load | An error with a retry, never an "empty shelf" message | New |
 | Login fails | A clear message and another try; guest browsing still works | New |
@@ -138,6 +161,6 @@ Each saved book has:
 ## Open questions for the owner
 
 1. **Books already in localStorage:** copy them to the account at first login, or start fresh? Until decided, don't delete them. **(Assumption)** *Needed before step 5.*
-2. **What goes to DeepSeek:** people's reasons would go to another company. Is that okay, and should testers be told? Suggested: send only book titles, authors, statuses and reasons, never names or emails. **(Assumption)** *Needed before step 3.*
+2. **What goes to DeepSeek:** people's reasons would go to another company. The librarian box and chat now tell people this. Is that okay? The site sends only their questions, book titles, authors, statuses and reasons, never names or emails. **(Assumption)** *Needed before step 3.*
 3. **Deadline:** due soon; exact date not given.
 4. **Old books:** marking any book Finished dates it today, so logging past reads inflates "finished this month". Leave it, or ask for a date?

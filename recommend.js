@@ -6,6 +6,54 @@ const POINTS = {
   quitAuthor: -3,    // for each book you quit by this author
 };
 
+// Books first published before this year go to the bottom of recommendations.
+const OLD_BEFORE = 1970;
+
+function isOld(book) {
+  return Boolean(book.year) && book.year < OLD_BEFORE; // a book with no year isn't treated as old
+}
+
+// Hate propaganda that must never be listed. Each pattern is tested against
+// "Title by Author, Author". They name exact authors and works, because a word
+// like "Hitler" alone would also hide histories of the Holocaust.
+// To hide another book, add a line.
+const BLOCKED = [
+  // Anything by these authors
+  / by .*(adolf hitler|hitler, adolf|гитлер|هتلر|希特勒)/i,
+  / by .*(joseph goebbels|alfred rosenberg|julius streicher|ernst hiemer|heinrich himmler)/i,
+  / by .*(george lincoln rockwell|william luther pierce|savitri devi(?! [nv])|yockey|ben klassen|anders behring breivik|osama bin laden)/i,
+  / by .*(faurisson|germar rudolf|mattogno|fred a?\.? ?leuchter|ernst zundel)/i, // Holocaust deniers
+  // These works, whoever is listed as the author
+  /^(adolf hitler'?s )?mein kamp[fh]\b(?! against)/i,
+  /^hitler'?s (second book|zweites buch|table talk)/i,
+  /^(the )?turner diaries\b/i,
+  /^(the )?protocols of (the )?(meetings of )?(the )?(learned )?elders of zion/i,
+  /^the jewish peril\b/i,
+  /^(the )?international jew\b/i,
+  /^on the jews and their lies/i,
+  /^did six million really die/i,
+  /^(the )?hoax of the (twentieth|20th) century/i,
+  /^(the )?((second|third|fourth) )?leuchter reports?\b/i,
+  /^((the )?camp of the saints|(le )?camp des saints)\b/i,
+  /^(the )?passing of the great race\b.* by .*madison grant/i,
+  // These works by authors who share a name with someone else, or wrote other things too
+  /rising tide of color.* by .*stoddard/i,
+  /^hunter by .*andrew macdonald/i,
+  /^protocols by .*marsden/i,
+  /^protocols.*zion.* by .*(marsden|nilus)/i,
+  /(internationale jude|judio internacional).* by .*ford/i,
+  /(clansman|birth of a nation|leopard's spots).* by .*dixon/i,
+  /culture of critique.* by .*macdonald/i,
+  /(jewish supremacism|supremacismo judio|jew as world parasite|my awakening|secret behind communism).* by .*duke/i,
+  /(hitler|goebbels|hess|nuremberg|war|luftwaffe|dresden).* by .*(david irving|david john cawdell irving)/i,
+];
+
+function isBlocked(title, authors) {
+  // Split letters from their accents and drop the accents, so "Zündel" matches "Zundel".
+  const label = `${title} by ${authors.join(", ")}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return BLOCKED.some((pattern) => pattern.test(label));
+}
+
 // Scores one book. Returns { book, score, reasons }.
 function scoreBook(book, shelf) {
   const sharesAuthor = (other) =>
@@ -25,18 +73,13 @@ function scoreBook(book, shelf) {
   return { book, score, reasons };
 }
 
-// Want-to-read books + the reader's latest search results, best first.
-// Ties go to want-to-read books, then to the book with more editions.
-function rankBooks(shelf, searchResults) {
-  const savedKeys = shelf.map((b) => b.key);
-  const candidates = [
-    ...shelf.filter((b) => b.status === "want"),
-    ...searchResults.filter((b) => !savedKeys.includes(b.key)),
-  ];
-  const wanted = (b) => (b.status === "want" ? 1 : 0);
-  return candidates
+// Your want-to-read books, best first, with old books after all the others. Ties go to the book with more editions.
+function rankBooks(shelf) {
+  return shelf
+    .filter((b) => b.status === "want" && !isBlocked(b.title, b.authors)) // never recommend blocked books, even if saved
     .map((book) => scoreBook(book, shelf))
-    .sort((a, b) => b.score - a.score || wanted(b.book) - wanted(a.book) || b.book.editions - a.book.editions);
+    // true counts as 1 and false as 0, so old books sort last
+    .sort((a, b) => isOld(a.book) - isOld(b.book) || b.score - a.score || b.book.editions - a.book.editions);
 }
 
 function getStats(shelf) {
@@ -67,8 +110,7 @@ function getStats(shelf) {
 // The instant explanation: shown while the model writes, or if it can't be reached.
 function explainPick(pick) {
   if (pick.reasons.length) return pick.reasons.join(" ");
-  return "You haven't finished or quit anything by this author yet. " +
-    (pick.book.status === "want" ? "It's on your Want to read list." : "This is the most widely published option.");
+  return "You haven't finished or quit anything by this author yet. It's on your Want to read list.";
 }
 
 // Answers we already have, so the same question is never paid for twice.
@@ -98,13 +140,46 @@ async function askWhy(pick, shelf) {
   return answers.get(prompt);
 }
 
-async function sendPrompt(prompt) {
+// Asks DeepSeek for books. task is "picks" (Read Next) or "chat"; earlier is the chat so far.
+// Returns { reply, literature, books: [{ title, author, why }] }. The books still need checking.
+// literature is true if the reader is after literature, where old books are welcome.
+async function askLibrarian(task, question, shelf, earlier = []) {
+  const describe = (b) => `- ${b.status === "want" ? "wants to read" : b.status}: "${b.title}" by ${b.authors.slice(0, 2).join(", ") || "unknown author"}`
+    + (b.reason ? `. Reader's reason: ${b.reason}` : "");
+  // What they've read says more than what they plan to, so it goes first.
+  const books = [...shelf.filter((b) => b.status !== "want"), ...shelf.filter((b) => b.status === "want")];
+  const prompt = [
+    books.length ? "The reader's books, most useful first:" : "The reader hasn't saved any books yet.",
+    ...books.slice(0, 30).map((b) => describe(b).slice(0, 300).replace(/\s+/g, " ")),
+  ].join("\n").slice(0, 6000) + (earlier.length
+    ? "\n\nThe chat so far:\n" + earlier.map((m) => `${m.who}: ${m.text}`).join("\n").slice(-3500)
+    : "");
+
+  const text = await sendPrompt(prompt, task, question);
+  // Models sometimes put extra words around the JSON, so take only the { ... } part.
+  const answer = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  const isText = (value) => typeof value === "string" && value.trim();
+  const suggested = (Array.isArray(answer.books) ? answer.books : [])
+    .filter((b) => b && isText(b.title) && isText(b.author))
+    .map((b) => ({ title: b.title, author: b.author, why: isText(b.why) || "" }))
+    .slice(0, 8);
+  const reply = isText(answer.reply) || "";
+  if (!reply && !suggested.length) throw new Error("The model sent back no answer");
+  return { reply: reply || "Here are a few to try.", literature: answer.literature === true, books: suggested };
+}
+
+async function sendPrompt(prompt, task = "why", question = "") {
   const response = await fetch("/api/ask", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ task, prompt, question }),
+    signal: AbortSignal.timeout(45000), // give up after 45 seconds
   });
-  if (!response.ok) throw new Error(`/api/ask answered ${response.status}`);
+  if (!response.ok) {
+    const error = new Error(`/api/ask answered ${response.status}`);
+    error.busy = response.status === 429; // asked too often
+    throw error;
+  }
   const data = await response.json();
 
   // The reply is a list of messages, each made of pieces of text.

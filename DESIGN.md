@@ -2,9 +2,29 @@
 
 ## 1. The landing page
 
-**You open the site and you're standing in an old university library.** Dark wood shelves rise to the ceiling, a ladder leans on its rail, and green desk lamps glow. One illustrated room fills the screen. There is no menu: you click objects in the room. The card catalog finds books, the bookcase holds yours, the reading desk has your next read, and the front desk logs you in.
+**You open the site and you're standing in an old university library, in 3D, and you can walk around it.** You walk through a door to reach each page. **Success means testers love it and remember walking in.**
 
-It should have a *sim feel*: objects react when you point at them and show your real books. It is not 3D, and there is no character to move. **Success means testers love it and remember walking in.**
+### The walk
+
+1. **The passage.** You start in a dim, low passage of wooden arches lined with books. "Library" hangs over the view and fades once you move.
+2. **The reading room.** The passage opens into a tall, sunlit hall: balconies, arched windows, chandeliers, a painted ceiling, tables with green lamps, a polished floor.
+3. **The doors.** Three signed doors stand at the far end. Each swings open as you get near. Walking through fades to cream, then the page opens.
+
+| In the hall | Goes to | Live state |
+|---|---|---|
+| **Search** door | `#search` | None |
+| **My Shelf** door, with your bookcase beside it | `#shelf` | One titled spine per saved book, newest first, up to 12, colored by the book's `key`. The sign shows the count. |
+| **Read Next** door, with a book stand beside it | `#next` | The top pick's cover once a book is saved; otherwise blank |
+| **Front desk**, near the arch | Front desk dialog | None |
+
+- **Moving:** WASD or arrow keys, Shift to go faster, drag to look. Click or tap the floor to walk there, or a door or the desk to go to it. E rings the bell at the desk.
+- **Never trap anyone:** a bar at the bottom always links straight to every page and the front desk.
+- **Coming back** puts you in the hall, facing all three doors.
+- **Look:** the photos under Design Inspiration are the guide. Brown wood (not red), soft sunbeams, brass and green lamps. Paint textures in code; no photos or sound.
+
+### When the drawn room shows instead
+
+The drawn room is the backup. It shows when 3D can't run, when the device asks for reduced motion, or when someone picks "Show drawing instead". That choice is remembered, and "Walk around in 3D" switches back. **The rest of section 1 describes the drawn room**, where you click objects instead of walking.
 
 ### The first seconds
 
@@ -16,7 +36,7 @@ It should have a *sim feel*: objects react when you point at them and show your 
 
 Play this once per browser session (`sessionStorage`), and never make anyone wait for it. The dimming sits *behind* the objects and labels.
 
-The sign reads **Library** (the page's `h1`), with "Where would you like to go?" below it.
+In the drawn room, the sign reads **Library** (the page's `h1`), with "Where would you like to go?" below it.
 
 ### Desktop layout
 
@@ -116,7 +136,6 @@ The bare case has decorative books only on the *background* shelves, so it's cle
 
 - **In:** the room zooms toward the clicked object (scale 1 to 1.4) and fades for 0.35s, then the route changes. Ctrl/Cmd-click still opens a new tab.
 - **Back:** every inner page has **"← Back to the library"** (`#home`) at top left, in place of the logo. The browser Back button works too. The room fades in over 0.2s.
-- **Ambience (optional, build last):** slow dust specks in the lamplight. No sound.
 
 ## 2. Colors
 
@@ -212,13 +231,13 @@ A little library voice, but always say what happened and what to do. Never use `
 
 ## 5. Accessibility and speed
 
-- **Keyboard order:** card catalog, bookcase, reading desk, front desk. HTML order and phone order match. Enter opens.
+- **Keyboard order:** card catalog, bookcase, reading desk, front desk. HTML order and phone order match. Enter opens. In 3D, the bottom bar uses the same order as the doors: Search, My Shelf, Read Next, front desk.
 - **Focus ring:** on paper, 3px `--lamp`. On wood, 3px `--brass` with a 3px `--wood-deep` ring outside it, so it shows against any part of the room.
 - **Moving focus:** entering a page focuses its `h1` (`tabindex="-1"`). Coming back focuses the object you used. Closing a dialog returns to the button that opened it.
-- **Reduced motion:** under `prefers-reduced-motion: reduce`, the lamps start lit and nothing slides, zooms or drifts. Pages switch instantly.
+- **Reduced motion:** under `prefers-reduced-motion: reduce`, the lamps start lit and nothing slides, zooms or drifts. Pages switch instantly. The drawn room replaces the 3D one unless someone chooses to walk; then the view doesn't bob.
 - **Screen readers:** all drawings are `aria-hidden`; visible labels are the names. Announce loading and error messages with `role="status"`.
 - **Zoom:** at 200%, nothing is cut off.
-- **Speed:** all SVG together under 60 KB; no libraries, web fonts or background photos. Animate only `transform` and `opacity`. The room must not wait for Open Library or the shelf; spines and the pick appear when ready, in space already set aside.
+- **Speed:** all SVG together under 60 KB; no web fonts or background photos. Animate only `transform` and `opacity`. The room must not wait for Open Library or the shelf; spines and the pick appear when ready, in space already set aside. **3D:** Three.js (`vendor/three.min.js`) is the only library, and loads only when the 3D room is shown. Stop drawing when you leave `#home`; phones and slow computers skip the floor's reflection.
 
 ## 6. Do and don't
 
@@ -232,6 +251,8 @@ A little library voice, but always say what happened and what to do. Never use `
 
 ## 7. Done when
 
+- [ ] Every page can be reached by walking through its door, using keys, mouse or touch.
+- [ ] The 3D room runs smoothly on a real phone and on a tester's laptop.
 - [ ] A bare URL or `#home` opens the room; all four objects go to the right place.
 - [ ] A first-time tester can find a book without help and describes the room afterward.
 - [ ] At 1920×1080, 1366×768 and 2560×1080, no object or label is cropped.
@@ -248,7 +269,7 @@ A little library voice, but always say what happened and what to do. Never use `
 - Guests opening My Shelf or Read Next see a log-in prompt.
 - The lamps-on opening plays once per session, with no sound anywhere.
 - The bookcase shows up to 12 of your newest books.
-- On phones, the room becomes stacked objects instead of a wide picture you pan across.
+- On phones, the drawn room becomes stacked objects instead of a wide picture you pan across.
 - Inner pages keep a small header with page links, so you don't have to return to the room each time.
 - The exact colors, icons, object positions, timings and message wording, and keeping the current fonts.
 

@@ -23,7 +23,7 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 
 ## Stack and routes
 
-- No build step. Scripts are plain `<script>` tags that share globals, in this order: `storage.js`, `recommend.js`, `app.js`.
+- No build step. Scripts are plain `<script>` tags that share globals, in this order: `storage.js`, `recommend.js`, `hall.js`, `walk.js`, `app.js`, `librarian.js`. `walk.js` loads `vendor/three.min.js` itself, only when the 3D room is shown.
 - Book data: Open Library Search API, no key.
 - Hosting: Vercel. It also runs `api/ask.js`, which calls DeepSeek so the key stays out of the browser.
 - Build last, not a priority: Supabase email and password login, and the database.
@@ -31,9 +31,9 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 | Route | Screen | Opened from the landing page by |
 |---|---|---|
 | `#home` | Landing page, the default | |
-| `#search` | Search | Card catalog |
-| `#shelf` | My shelf | Bookcase |
-| `#next` | Read next | Reading desk |
+| `#search` | Search | Search door (drawn room: card catalog) |
+| `#shelf` | My shelf | My Shelf door (drawn room: bookcase) |
+| `#next` | Read next | Read Next door (drawn room: reading desk) |
 | no route | Log in / log out dialog (not built) | Front desk |
 
 ## File map
@@ -42,6 +42,9 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 - `app.js`: everything on the page: search requests, drawing screens, the dialog, switching routes (`showView`).
 - `recommend.js`: Read Next scores (tune in `POINTS`), shelf stats, the "why this one" text.
 - `storage.js`: loads and saves the shelf (now in localStorage). Its top comment defines a saved book's fields.
+- `hall.js`: builds the 3D library: room, doors, furniture, light.
+- `walk.js`: moves you around it, and falls back to the drawn room in `index.html`.
+- `librarian.js`: the "Ask the librarian" box on Read Next and the chat corner. Checks suggested books against Open Library.
 - `style.css`: all styling. Colors and fonts are variables in `:root`.
 - `api/ask.js`: the Vercel function that sends a prompt to DeepSeek. Its key comes from Vercel's `OPENROUTER_API_KEY` setting.
 

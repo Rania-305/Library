@@ -21,9 +21,9 @@ const STATUSES = { want: "Want to read", reading: "Reading", finished: "Finished
 const ICONS = { want: "○", reading: "◐", finished: "✓", quit: "⊘" };
 
 let shelf = [];          // books the user saved
+let folders = [];        // folder names, A to Z, including empty ones
 let shelfState = "loading"; // then "ready" or "failed"
-let results = [];        // latest search results, in best-match order
-let ownResults = [];     // the same, but only from searches the reader made (for Read Next)
+let results = [];        // the page of search results on screen, in best-match order
 let shelfFilter = "all";
 let folderFilter = "";   // a folder name, or "" for all folders
 let editingBook = null;  // the book open in the dialog
@@ -43,69 +43,177 @@ function make(tag, className, text) {
 
 let searchTimer;
 let currentRequest;
-let startingSearch = false; // is the latest search the one the site runs by itself on load?
 
-async function search(query, isStarting = false) {
-  startingSearch = isStarting;
-  clearTimeout(searchTimer);
-  if (currentRequest) currentRequest.abort(); // drop the older search
-  const request = (currentRequest = new AbortController());
+const PAGE_SIZE = 30;
+let catalog = null; // the search on screen: its books so far, and which page is showing
 
-  query = query.trim();
-  if (!query) {
-    results = ownResults = [];
-    renderSearch("Type something or pick a topic.");
-    return;
-  }
+// One list of books from Open Library. We ask for part of it at a time.
+function bookList(q, sort, limit) {
+  return { q, sort, limit, offset: 0, found: 0, done: false };
+}
 
+function newCatalog(query) {
   const topic = TOPICS.find((t) => t.name.toLowerCase() === query.toLowerCase());
-  renderTopicButtons(topic);
-  $("search-status").textContent = "Looking through the catalog…";
-
   const hideTextbooks = !$("show-textbooks").checked;
-  // A half-typed quote or bracket would stop the hiding from working, so drop those.
-  let words = query.replace(/[()[\]{}]/g, " ");
-  if (words.split('"').length % 2 === 0) words = words.replaceAll('"', " ");
-  const params = new URLSearchParams({
-    q: (topic ? topic.query : words) + (hideTextbooks ? NO_TEXTBOOKS : ""),
-    fields: "key,title,author_name,first_publish_year,cover_i,edition_count",
-    limit: 50, // more than the 30 we show, because some may be hidden below
+  const hidden = hideTextbooks ? NO_TEXTBOOKS : "";
+
+  let lists;
+  if (topic) {
+    // Two lists, most-saved books first ("readinglog"): the last 10 years, and everything older.
+    // Novels are left out, or famous ones would fill every topic.
+    const recent = `first_publish_year:[${new Date().getFullYear() - 10} TO *]`;
+    const base = `${topic.query} -subject_key:fiction${hidden}`;
+    lists = [bookList(`${base} ${recent}`, "readinglog", 50), bookList(`${base} -${recent}`, "readinglog", 50)];
+  } else {
+    // A half-typed quote or bracket would stop the hiding from working, so drop those.
+    let words = query.replace(/[()[\]{}]/g, " ");
+    if (words.split('"').length % 2 === 0) words = words.replaceAll('"', " ");
+    lists = [bookList(words + hidden, "", 100)];
+  }
+  return { query, topic, hideTextbooks, lists, books: [], page: 1 };
+}
+
+// For typed searches: higher goes first. position is Open Library's own order (0 = best match).
+function searchScore(doc, position, query) {
+  const plain = (text) => text.toLowerCase().replace(/^(the|an?) /, "").trim();
+  const thisYear = new Date().getFullYear();
+  const year = doc.first_publish_year || 0;
+  return (
+    (plain(doc.title) === plain(query) ? 1.5 : 0) +       // you typed its title
+    Math.log10(1 + (doc.readinglog_count || 0)) +         // popular: 10 times the readers = 1 more point
+    Math.min(Math.log10(doc.edition_count || 1) / 3, 1) + // classic: up to 1 point for many editions
+    Math.max(0, 1 - Math.max(0, thisYear - year) / 10) -  // new: 1 point this year, fading over 10 years
+    2 * Math.log10(1 + position)                          // further down Open Library's list
+  );
+}
+
+// Gets the next part of each list and adds it to the catalog's books.
+async function loadMore(catalog, signal) {
+  const lists = catalog.lists.filter((list) => !list.done);
+  const answers = await Promise.all(
+    lists.map(async (list) => {
+      const params = new URLSearchParams({
+        q: list.q,
+        fields: "key,title,author_name,first_publish_year,cover_i,edition_count,readinglog_count",
+        limit: list.limit,
+        offset: list.offset,
+      });
+      if (list.sort) params.set("sort", list.sort);
+      const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal });
+      if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
+      return response.json();
+    })
+  );
+
+  // Only move on once every request has worked, so a failed one can be tried again.
+  lists.forEach((list, i) => {
+    list.offset += list.limit;
+    list.found = answers[i].numFound;
+    list.done = !answers[i].docs.length || list.offset >= list.found;
   });
 
-  try {
-    const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: request.signal });
-    if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
-    const data = await response.json();
+  // Take turns between the lists: one newer book, one older, and so on.
+  let docs = [];
+  for (let i = 0; i < Math.max(...answers.map((a) => a.docs.length)); i++) {
+    for (const answer of answers) if (answer.docs[i]) docs.push(answer.docs[i]);
+  }
+  if (!catalog.topic) {
+    docs = docs
+      .map((doc, i) => ({ doc, score: searchScore(doc, i, catalog.query) }))
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.doc);
+  }
 
-    const docs = data.docs.filter(
-      (doc) => !hideTextbooks || ![doc.title, ...(doc.author_name || [])].some((text) => STUDY_GUIDE.test(text))
-    );
-    results = docs.slice(0, 30).map((doc) => ({
+  for (const doc of docs) {
+    if (catalog.books.some((b) => b.key === doc.key)) continue; // already on a page
+    if (isBlocked(doc.title, doc.author_name || [])) continue; // hate propaganda: see recommend.js
+    if (catalog.hideTextbooks && [doc.title, ...(doc.author_name || [])].some((text) => STUDY_GUIDE.test(text))) continue;
+    catalog.books.push({
       key: doc.key,
       title: doc.title,
       authors: doc.author_name || [],
       year: doc.first_publish_year || null,
       coverId: doc.cover_i || null,
       editions: doc.edition_count || 0,
-      topic: topic ? topic.name : "",
-    }));
+      topic: catalog.topic ? catalog.topic.name : "",
+    });
+  }
+}
 
-    if (!isStarting) ownResults = results;
+// Shows one page of a search, first getting more books if needed.
+async function showPage(wanted, page, signal) {
+  const end = page * PAGE_SIZE;
+  // "<=" gets at least one book past this page, so we know if there is a next one.
+  while (wanted.books.length <= end && wanted.lists.some((list) => !list.done)) {
+    await loadMore(wanted, signal);
+  }
+  catalog = wanted;
+  catalog.page = page;
+  results = catalog.books.slice(end - PAGE_SIZE, end);
 
-    const count = data.numFound.toLocaleString();
-    renderSearch(
-      results.length === 0 ? `No books found for "${query}". Try fewer words.`
-      : data.numFound > results.length ? `${count} books found, showing the top ${results.length}`
-      : `${count} ${data.numFound === 1 ? "book" : "books"} found`
-    );
-    renderNext();
+  const hasNext = catalog.books.length > end;
+  const found = catalog.lists.reduce((sum, list) => sum + list.found, 0);
+  const count = `${found.toLocaleString()} ${found === 1 ? "book" : "books"} found`;
+  const first = end - PAGE_SIZE + 1;
+  renderSearch(
+    !results.length ? `No books found for "${catalog.query}". Try fewer words.`
+    : page > 1 || hasNext ? `${count}, showing ${first} to ${first + results.length - 1}`
+    : count
+  );
+  $("page-number").textContent = `Page ${page}`;
+  $("previous-page").hidden = page === 1;
+  $("next-page").hidden = !hasNext;
+  $("pages").hidden = page === 1 && !hasNext;
+}
+
+async function search(query) {
+  clearTimeout(searchTimer);
+  if (currentRequest) currentRequest.abort(); // drop the older search
+  const request = (currentRequest = new AbortController());
+  $("pages").hidden = true; // comes back with the new results
+
+  query = query.trim();
+  if (!query) {
+    results = [];
+    renderSearch("Type something or pick a topic.");
+    return;
+  }
+
+  const wanted = newCatalog(query);
+  renderTopicButtons(wanted.topic);
+  $("search-status").textContent = "Looking through the catalog…";
+  try {
+    await showPage(wanted, 1, request.signal);
   } catch (error) {
     if (error.name === "AbortError") return; // a newer search took over
     console.error(error);
-    results = ownResults = [];
+    results = [];
     renderSearch("We couldn't reach the catalog. Check your connection and search again.");
   }
 }
+
+// The Previous and Next buttons.
+async function turnPage(step, button) {
+  if (currentRequest) currentRequest.abort(); // clicking again while it loads still moves one page
+  const request = (currentRequest = new AbortController());
+  $("search-status").textContent = $("page-number").textContent = "Looking through the catalog…";
+  try {
+    await showPage(catalog, catalog.page + step, request.signal);
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.error(error);
+    // Stay on this page, with the buttons still there to try again.
+    $("search-status").textContent = $("page-number").textContent = "We couldn't reach the catalog. Check your connection and try again.";
+    return;
+  }
+  // Go up to the new books, unless the reader has moved on to something else.
+  if (currentView !== "search" || ![button, document.body].includes(document.activeElement)) return;
+  $("search-status").focus({ preventScroll: true });
+  document.querySelector(".results-bar").scrollIntoView();
+}
+
+$("previous-page").addEventListener("click", (event) => turnPage(-1, event.currentTarget));
+$("next-page").addEventListener("click", (event) => turnPage(1, event.currentTarget));
 
 // Wait until typing pauses, so we don't send a request for every letter.
 $("search-input").addEventListener("input", () => {
@@ -121,7 +229,7 @@ $("search-form").addEventListener("submit", (event) => {
 });
 
 // Open Library does most of the hiding, so ticking the box means searching again.
-$("show-textbooks").addEventListener("change", () => search($("search-input").value, startingSearch));
+$("show-textbooks").addEventListener("change", () => search($("search-input").value));
 
 $("sort-select").addEventListener("change", () => renderSearch());
 
@@ -151,7 +259,10 @@ function renderSearch(message) {
   $("results").replaceChildren(
     ...sortResults().map((book) => {
       const card = make("article", "book-card");
-      card.append(cover(book), bookInfo(book), saveButton(book));
+      const alcove = make("div", "alcove");
+      alcove.dataset.tint = bookNumber(book) % 4; // each book keeps its own background color
+      alcove.append(cover(book));
+      card.append(alcove, bookInfo(book), saveButton(book));
       return card;
     })
   );
@@ -239,15 +350,28 @@ function shelfNotReady() {
 
 // ---------- My shelf ----------
 
-// Every folder name in use, A to Z. A folder exists as long as a book is in it.
-function folderNames() {
-  const names = shelf.map((b) => b.folder).filter(Boolean);
-  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+// Adds any folder the books use to a list of names. No repeats, A to Z.
+function withBookFolders(names, books) {
+  const all = [...names, ...books.map((b) => b.folder).filter(Boolean)];
+  return [...new Set(all)].sort((a, b) => a.localeCompare(b));
 }
 
 $("folder-filter-select").addEventListener("change", () => {
   folderFilter = $("folder-filter-select").value;
+  $("folder-error").textContent = "";
   renderShelf();
+});
+
+// Deletes the folder being shown. Its books stay on the shelf, with no folder.
+$("delete-folder-button").addEventListener("click", async () => {
+  const name = folderFilter;
+  if (!confirm(`Delete the folder "${name}"? Any books in it stay on your shelf.`)) return;
+  const books = shelf.map((b) => (b.folder === name ? { ...b, folder: "" } : b));
+  const deleted = await updateShelf(books, folders.filter((f) => f !== name));
+  $("folder-error").textContent = deleted ? "" : "That folder wasn't deleted. Please try again.";
+  if (!deleted) return;
+  // The button is hidden now, and the menu is too if that was the last folder.
+  (folders.length ? $("folder-filter-select") : document.querySelector("#view-shelf h1")).focus();
 });
 
 function renderShelf() {
@@ -266,11 +390,11 @@ function renderShelf() {
   $("stat-quit").textContent =
     stats.quitPercent === null ? "None yet" : `${stats.quitPercent}% quit, ${100 - stats.quitPercent}% finished`;
 
-  const folders = folderNames();
-  if (!folders.includes(folderFilter)) folderFilter = ""; // its last book left
+  if (!folders.includes(folderFilter)) folderFilter = ""; // it was deleted
   $("folder-filter").hidden = !folders.length;
   $("folder-filter-select").replaceChildren(new Option("All folders", ""), ...folders.map((name) => new Option(name, name)));
   $("folder-filter-select").value = folderFilter;
+  $("delete-folder-button").hidden = !folderFilter;
   const inFolder = shelf.filter((b) => !folderFilter || b.folder === folderFilter);
 
   const filters = { all: "All", ...STATUSES };
@@ -288,9 +412,10 @@ function renderShelf() {
 
   const books = inFolder.filter((b) => shelfFilter === "all" || b.status === shelfFilter);
   if (!books.length) {
-    $("shelf-list").replaceChildren(
-      emptyMessage(shelf.length ? `No books under "${filters[shelfFilter]}"${folderFilter ? " in this folder" : ""} yet.` : "Your shelf is empty. Find a book and save it to start.")
-    );
+    let message = `No books under "${filters[shelfFilter]}"${folderFilter ? " in this folder" : ""} yet.`;
+    if (folderFilter && !inFolder.length) message = "No books in this folder yet.";
+    if (!shelf.length) message = "Your shelf is empty. Find a book and save it to start.";
+    $("shelf-list").replaceChildren(emptyMessage(message));
     return;
   }
   $("shelf-list").replaceChildren(
@@ -317,10 +442,10 @@ function renderNext() {
     $("next-list").replaceChildren();
     return;
   }
-  const ranked = rankBooks(shelf, ownResults);
+  const ranked = rankBooks(shelf);
   renderDesk(ranked[0]?.book);
   if (!ranked.length) {
-    $("next-top").replaceChildren(emptyMessage("Save a few books and we'll pick your next read."));
+    $("next-top").replaceChildren(emptyMessage(shelf.length ? "Save a book as “Want to read” and we'll pick your next read." : "Save a few books and we'll pick your next read."));
     $("next-list").replaceChildren();
     return;
   }
@@ -332,10 +457,12 @@ function renderNext() {
   const asking = make("p", "muted"); // "Asking the librarian…" while the model writes
   asking.setAttribute("role", "status");
   info.append(make("h4", "", "Why this one"), why, asking, saveButton(top.book));
-  pick.append(cover(top.book, "L"), info);
+  const arch = make("div", "window");
+  arch.append(cover(top.book, "L"));
+  pick.append(arch, info);
   $("next-top").replaceChildren(pick);
 
-  // Only ask the model when this screen is open, so searching costs nothing.
+  // Only ask the model when this screen is open, so saving a book elsewhere costs nothing.
   if (location.hash === "#next") {
     asking.textContent = "Asking the librarian…";
     askWhy(top, shelf)
@@ -345,6 +472,7 @@ function renderNext() {
   }
 
   $("next-list").replaceChildren(
+    ...(rest.length ? [make("h2", "more-picks", "And after that")] : []),
     ...rest.slice(0, 9).map((item) => {
       const row = bookRow(item.book);
       if (item.reasons.length) row.querySelector(".book-info").append(make("p", "reason", item.reasons.join(" ")));
@@ -375,18 +503,23 @@ function openDialog(book) {
     })
   );
 
-  $("folder-select").replaceChildren(
-    new Option("No folder", ""),
-    ...folderNames().map((name) => new Option(name, name)),
-    new Option("New folder…", "") // always last, see choosingNewFolder()
-  );
-  $("folder-select").value = book.folder || "";
-  $("new-folder-input").value = "";
-  showNewFolderInput();
+  fillFolderSelect(book.folder || "");
   $("reason-input").value = book.reason || "";
   $("remove-button").hidden = !isSaved;
   $("dialog-error").textContent = "";
   $("book-dialog").showModal();
+}
+
+// Lists the folders in the dialog, with one of them chosen ("" for none).
+function fillFolderSelect(chosen) {
+  $("folder-select").replaceChildren(
+    new Option("No folder", ""),
+    ...folders.map((name) => new Option(name, name)),
+    new Option("New folder…", "") // always last, see choosingNewFolder()
+  );
+  $("folder-select").value = chosen;
+  $("new-folder-input").value = "";
+  showNewFolderInput();
 }
 
 function choosingNewFolder() {
@@ -395,7 +528,7 @@ function choosingNewFolder() {
 
 // Shows the name box only for "New folder…", and makes it required then.
 function showNewFolderInput() {
-  $("new-folder-input").hidden = !choosingNewFolder();
+  $("new-folder").hidden = !choosingNewFolder();
   $("new-folder-input").required = choosingNewFolder();
 }
 
@@ -405,8 +538,44 @@ function chosenFolder() {
   if (!choosingNewFolder()) return $("folder-select").value;
   const name = $("new-folder-input").value.trim();
   // Typing "history" when "History" exists uses the one that exists.
-  return folderNames().find((f) => f.toLowerCase() === name.toLowerCase()) || name;
+  return folders.find((f) => f.toLowerCase() === name.toLowerCase()) || name;
 }
+
+// Creates the folder right away, so it stays even if the book isn't saved.
+async function createFolder() {
+  const name = chosenFolder();
+  $("dialog-error").textContent = "";
+  if (!name) {
+    $("dialog-error").textContent = "Type a name for the folder.";
+    $("new-folder-input").focus();
+    return;
+  }
+  if (shelfState !== "ready") {
+    $("dialog-error").textContent = NOT_LOADED;
+    return;
+  }
+  const newFolders = withBookFolders([...folders, name], shelf);
+  try {
+    await saveFolders(newFolders);
+  } catch (error) {
+    console.error(error);
+    $("dialog-error").textContent = "That didn't save. Please try again.";
+    return;
+  }
+  folders = newFolders;
+  fillFolderSelect(name);
+  $("folder-select").focus();
+  renderShelf();
+}
+
+$("create-folder-button").addEventListener("click", createFolder);
+
+// Enter in the name box creates the folder, instead of saving the book.
+$("new-folder-input").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  createFolder();
+});
 
 $("book-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -425,31 +594,40 @@ $("book-form").addEventListener("submit", async (event) => {
 $("remove-button").addEventListener("click", () => updateShelf(shelf.filter((b) => b.key !== editingBook.key)));
 $("cancel-button").addEventListener("click", () => $("book-dialog").close());
 
-async function updateShelf(newShelf) {
+const NOT_LOADED = "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again.";
+
+// Saves the books and folders, then redraws every screen. Returns whether it worked.
+async function updateShelf(newShelf, newFolders = folders) {
   $("dialog-error").textContent = "";
   // Saving before the shelf has loaded would replace the real one.
   if (shelfState !== "ready") {
-    $("dialog-error").textContent = "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again.";
-    return;
+    $("dialog-error").textContent = NOT_LOADED;
+    return false;
   }
+  newFolders = withBookFolders(newFolders, newShelf);
   try {
     await saveShelf(newShelf);
+    await saveFolders(newFolders);
   } catch (error) {
     console.error(error);
     $("dialog-error").textContent = "That didn't save. Please try again.";
-    return;
+    return false;
   }
   shelf = newShelf;
-  $("book-dialog").close();
+  folders = newFolders;
+  $("book-dialog").close(); // puts focus back on the button that opened it
+  const inChat = $("chat").contains(document.activeElement);
   renderSearch();
   renderShelf();
   renderBookcase();
   renderNext();
+  refreshLibrarian();
 
   // The redraw replaced the button that opened the dialog, so focus its new copy.
-  const view = $(`view-${currentView}`);
-  const button = [...view.querySelectorAll("[data-key]")].find((b) => b.dataset.key === editingBook.key);
-  (button || view.querySelector("h1")).focus();
+  const view = inChat ? $("chat") : $(`view-${currentView}`);
+  const button = [...view.querySelectorAll("[data-key]")].find((b) => b.dataset.key === editingBook?.key);
+  (button || view.querySelector("h1, h2")).focus();
+  return true;
 }
 
 // ---------- The library (landing page) ----------
@@ -585,6 +763,7 @@ async function openShelf() {
   renderNext();
   try {
     shelf = await loadShelf();
+    folders = withBookFolders(await loadFolders(), shelf);
     shelfState = "ready";
   } catch (error) {
     console.error(error);
@@ -601,7 +780,7 @@ async function start() {
   renderTopicButtons();
   await openShelf();
   $("search-input").value = TOPICS[0].name;
-  search(TOPICS[0].name, true); // fills the Search page, but stays out of Read Next
+  search(TOPICS[0].name);
 }
 
 start();

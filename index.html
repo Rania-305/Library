@@ -248,7 +248,7 @@
       <div id="topic-buttons" class="pills" role="group" aria-label="Topics"></div>
 
       <div class="results-bar">
-        <p id="search-status" role="status"></p>
+        <p id="search-status" role="status" tabindex="-1"></p>
         <label class="check"><input id="show-textbooks" type="checkbox"> Show textbooks</label>
         <label>Sort
           <select id="sort-select">
@@ -261,6 +261,12 @@
       </div>
 
       <div id="results" class="book-grid"></div>
+      <!-- Only shown when there is more than one page -->
+      <nav id="pages" class="pages" aria-label="Pages of results" hidden>
+        <button id="previous-page" class="button quiet" type="button">← Previous</button>
+        <span id="page-number"></span>
+        <button id="next-page" class="button quiet" type="button">Next →</button>
+      </nav>
     </section>
 
     <!-- MY SHELF -->
@@ -272,14 +278,30 @@
         <div><dt>Quit vs. finished</dt><dd id="stat-quit"></dd></div>
       </dl>
       <div id="shelf-filters" class="pills" role="group" aria-label="Filter by status"></div>
-      <!-- Only shown once at least one book is in a folder -->
-      <label id="folder-filter" hidden>Folder <select id="folder-filter-select"></select></label>
+      <!-- Only shown once there is a folder -->
+      <div id="folder-filter" hidden>
+        <label for="folder-filter-select">Folder</label>
+        <select id="folder-filter-select"></select>
+        <!-- Only shown after choosing a folder -->
+        <button id="delete-folder-button" class="button quiet danger" type="button" hidden>Delete folder</button>
+      </div>
+      <p id="folder-error" class="error" role="status"></p>
       <div id="shelf-list" class="book-rows"></div>
     </section>
 
     <!-- READ NEXT -->
     <section id="view-next" class="view" hidden>
       <h1 tabindex="-1">Read Next</h1>
+      <form id="librarian-form">
+        <label for="librarian-input">What are you in the mood for?</label>
+        <div class="librarian-ask">
+          <input id="librarian-input" type="text" maxlength="300" placeholder="A startup book that reads like a story" autocomplete="off">
+          <button id="librarian-button" class="button" type="submit">Ask the librarian</button>
+        </div>
+        <p class="muted">Leave it blank to go by your shelf. The librarian is an AI: your question, your books and your reasons are sent to DeepSeek.</p>
+        <p id="librarian-status" role="status"></p>
+      </form>
+      <div id="librarian-picks"></div>
       <div id="next-top"></div>
       <div id="next-list" class="book-rows"></div>
     </section>
@@ -287,6 +309,28 @@
   </main>
 
   <footer>Book data from <a href="https://openlibrary.org">Open Library</a></footer>
+
+  <!-- CHAT CORNER, on every page (librarian.js) -->
+  <button id="chat-open" class="chat-open" type="button" aria-haspopup="dialog">Ask a librarian</button>
+  <dialog id="chat" class="chat" aria-labelledby="chat-title">
+    <div class="chat-top">
+      <h2 id="chat-title" tabindex="-1">Ask a librarian</h2>
+      <button id="chat-close" class="button quiet" type="button">Close</button>
+    </div>
+    <div id="chat-log" class="chat-log" role="log" tabindex="0" aria-label="Chat with the librarian">
+      <p class="chat-message from-librarian">Hello! What kind of book are you looking for?</p>
+      <p class="muted">I'm an AI. Your messages, your books and your reasons are sent to DeepSeek.</p>
+    </div>
+    <form id="chat-form">
+      <label class="sr-only" for="chat-input">Your question, up to 100 words</label>
+      <textarea id="chat-input" rows="3" maxlength="1500" placeholder="Something short about starting a company" aria-describedby="chat-count"></textarea>
+      <p id="chat-error" class="error" role="alert"></p>
+      <div class="chat-send">
+        <span id="chat-count" class="muted">0 of 100 words</span>
+        <button class="button" type="submit">Send</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- SAVE / EDIT A BOOK -->
   <dialog id="book-dialog" aria-labelledby="dialog-title">
@@ -302,7 +346,10 @@
       <label for="folder-select">Folder</label>
       <select id="folder-select"></select>
       <!-- Only shown after choosing "New folder…" -->
-      <input id="new-folder-input" type="text" maxlength="40" placeholder="Name your folder" aria-label="New folder name" autocomplete="off" hidden>
+      <div id="new-folder" hidden>
+        <input id="new-folder-input" type="text" maxlength="40" placeholder="Name your folder" aria-label="New folder name" autocomplete="off">
+        <button id="create-folder-button" class="button quiet" type="button">Create</button>
+      </div>
 
       <label for="reason-input">Why? <span class="muted">One line</span></label>
       <input id="reason-input" type="text" maxlength="140" placeholder="Loved the storytelling">
@@ -336,5 +383,6 @@
   <script src="hall.js"></script>
   <script src="walk.js"></script>
   <script src="app.js"></script>
+  <script src="librarian.js"></script>
 </body>
 </html>
