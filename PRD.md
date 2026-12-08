@@ -62,6 +62,7 @@ Once login is built:
 - Five topic buttons each run a new search. They don't filter the current results. They search Open Library's subject tags, so results stay on topic; "Startups" uses the "entrepreneurship" tag. They leave out books tagged as fiction, and alternate popular books from the last 10 years with popular older ones. "Popular" means saved by many Open Library readers.
 - Typed searches start from Open Library's best matches, then favor books with more readers, newer books, books with many editions, and exact title matches.
 - Textbooks and study guides are hidden by default, using Open Library's tags plus giveaway words like "SparkNotes". A "Show textbooks" checkbox brings them back by searching again. Untagged textbooks can still appear.
+- Books first published before 1970 are hidden by default, the same cutoff Read Next uses. A "Show books before 1970" checkbox brings them back by searching again. Books with no known year always appear.
 - Sort by best match, newest, oldest or most editions. Sorting only reorders the page on screen.
 
 ### 4. Save a book: built, needs restyling (database comes with login)

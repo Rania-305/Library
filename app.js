@@ -14,6 +14,9 @@ const TOPICS = [
 // Added to a search to leave out books with these exact tags (the minus means "not").
 const NO_TEXTBOOKS = " -subject_key:textbooks -subject_key:study_guides";
 
+// Leaves out books first published before 1970 (OLD_BEFORE in recommend.js). Books with no year stay.
+const NO_OLD_BOOKS = ` -first_publish_year:[* TO ${OLD_BEFORE - 1}]`;
+
 // Many study guides and summaries have no tag, so we also look for these in the title or authors.
 const STUDY_GUIDE = /spark ?notes|cliffs? ?notes|study guide|macat|instaread|^summary (and analysis )?of\b|^summary:|^workbook for\b/i;
 
@@ -55,7 +58,8 @@ function bookList(q, sort, limit) {
 function newCatalog(query) {
   const topic = TOPICS.find((t) => t.name.toLowerCase() === query.toLowerCase());
   const hideTextbooks = !$("show-textbooks").checked;
-  const hidden = hideTextbooks ? NO_TEXTBOOKS : "";
+  const hideOld = !$("show-older").checked;
+  const hidden = (hideTextbooks ? NO_TEXTBOOKS : "") + (hideOld ? NO_OLD_BOOKS : "");
 
   let lists;
   if (topic) {
@@ -70,7 +74,7 @@ function newCatalog(query) {
     if (words.split('"').length % 2 === 0) words = words.replaceAll('"', " ");
     lists = [bookList(words + hidden, "", 100)];
   }
-  return { query, topic, hideTextbooks, lists, books: [], page: 1 };
+  return { query, topic, hideTextbooks, hideOld, lists, books: [], page: 1 };
 }
 
 // For typed searches: higher goes first. position is Open Library's own order (0 = best match).
@@ -128,6 +132,7 @@ async function loadMore(catalog, signal) {
     if (catalog.books.some((b) => b.key === doc.key)) continue; // already on a page
     if (isBlocked(doc.title, doc.author_name || [])) continue; // hate propaganda: see recommend.js
     if (catalog.hideTextbooks && [doc.title, ...(doc.author_name || [])].some((text) => STUDY_GUIDE.test(text))) continue;
+    if (catalog.hideOld && isOld({ year: doc.first_publish_year })) continue;
     catalog.books.push({
       key: doc.key,
       title: doc.title,
@@ -228,8 +233,10 @@ $("search-form").addEventListener("submit", (event) => {
   search($("search-input").value);
 });
 
-// Open Library does most of the hiding, so ticking the box means searching again.
-$("show-textbooks").addEventListener("change", () => search($("search-input").value));
+// Open Library does most of the hiding, so ticking a box means searching again.
+for (const id of ["show-textbooks", "show-older"]) {
+  $(id).addEventListener("change", () => search($("search-input").value));
+}
 
 $("sort-select").addEventListener("change", () => renderSearch());
 
