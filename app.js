@@ -1,19 +1,30 @@
 // The page: search, shelf and Read Next screens.
 
-// name = what you see, query = what gets sent to Open Library
+// name = what you see, query = what gets sent to Open Library.
+// "subject:" finds books tagged with that subject, not just any book using the word.
+// Few books are tagged "startups", so that button uses "entrepreneurship".
 const TOPICS = [
-  { name: "Islamic history", query: "islamic history" },
-  { name: "Seerah", query: "seerah" },
-  { name: "Ottoman Empire", query: "ottoman empire" },
-  { name: "Business", query: "business" },
-  { name: "Startups", query: "startups" },
+  { name: "Business", query: "subject:business" },
+  { name: "Startups", query: "subject:entrepreneurship" },
+  { name: "History", query: "subject:history" },
+  { name: "Biography", query: "subject:biography" },
+  { name: "Psychology", query: "subject:psychology" },
 ];
 
+// Added to a search to leave out books with these exact tags (the minus means "not").
+const NO_TEXTBOOKS = " -subject_key:textbooks -subject_key:study_guides";
+
+// Many study guides and summaries have no tag, so we also look for these in the title or authors.
+const STUDY_GUIDE = /spark ?notes|cliffs? ?notes|study guide|macat|instaread|^summary (and analysis )?of\b|^summary:|^workbook for\b/i;
+
 const STATUSES = { want: "Want to read", reading: "Reading", finished: "Finished", quit: "Quit" };
+const ICONS = { want: "○", reading: "◐", finished: "✓", quit: "⊘" };
 
 let shelf = [];          // books the user saved
+let shelfState = "loading"; // then "ready" or "failed"
 let results = [];        // latest search results, in best-match order
 let shelfFilter = "all";
+let folderFilter = "";   // a folder name, or "" for all folders
 let editingBook = null;  // the book open in the dialog
 
 const $ = (id) => document.getElementById(id);
@@ -44,14 +55,18 @@ async function search(query) {
     return;
   }
 
-  const topic = TOPICS.find((t) => t.query === query.toLowerCase() || t.name.toLowerCase() === query.toLowerCase());
+  const topic = TOPICS.find((t) => t.name.toLowerCase() === query.toLowerCase());
   renderTopicButtons(topic);
-  $("search-status").textContent = "Searching…";
+  $("search-status").textContent = "Looking through the catalog…";
 
+  const hideTextbooks = !$("show-textbooks").checked;
+  // A half-typed quote or bracket would stop the hiding from working, so drop those.
+  let words = query.replace(/[()[\]{}]/g, " ");
+  if (words.split('"').length % 2 === 0) words = words.replaceAll('"', " ");
   const params = new URLSearchParams({
-    q: query,
+    q: (topic ? topic.query : words) + (hideTextbooks ? NO_TEXTBOOKS : ""),
     fields: "key,title,author_name,first_publish_year,cover_i,edition_count",
-    limit: 30,
+    limit: 50, // more than the 30 we show, because some may be hidden below
   });
 
   try {
@@ -59,7 +74,10 @@ async function search(query) {
     if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
     const data = await response.json();
 
-    results = data.docs.map((doc) => ({
+    const docs = data.docs.filter(
+      (doc) => !hideTextbooks || ![doc.title, ...(doc.author_name || [])].some((text) => STUDY_GUIDE.test(text))
+    );
+    results = docs.slice(0, 30).map((doc) => ({
       key: doc.key,
       title: doc.title,
       authors: doc.author_name || [],
@@ -71,7 +89,7 @@ async function search(query) {
 
     const count = data.numFound.toLocaleString();
     renderSearch(
-      data.numFound === 0 ? `No books found for "${query}". Try fewer words.`
+      results.length === 0 ? `No books found for "${query}". Try fewer words.`
       : data.numFound > results.length ? `${count} books found, showing the top ${results.length}`
       : `${count} ${data.numFound === 1 ? "book" : "books"} found`
     );
@@ -80,7 +98,7 @@ async function search(query) {
     if (error.name === "AbortError") return; // a newer search took over
     console.error(error);
     results = [];
-    renderSearch("Couldn't reach Open Library. Check your connection and search again.");
+    renderSearch("We couldn't reach the catalog. Check your connection and search again.");
   }
 }
 
@@ -96,6 +114,9 @@ $("search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   search($("search-input").value);
 });
+
+// Open Library does most of the hiding, so ticking the box means searching again.
+$("show-textbooks").addEventListener("change", () => search($("search-input").value));
 
 $("sort-select").addEventListener("change", () => renderSearch());
 
@@ -114,7 +135,7 @@ function renderTopicButtons(activeTopic) {
     ...TOPICS.map((topic) =>
       pill(topic.name, topic === activeTopic, () => {
         $("search-input").value = topic.name;
-        search(topic.query);
+        search(topic.name);
       })
     )
   );
@@ -133,15 +154,29 @@ function renderSearch(message) {
 
 // ---------- Shared pieces ----------
 
+// A status icon. Screen readers skip it, because the word beside it says it all.
+function statusIcon(status) {
+  const icon = make("span", "", ICONS[status]);
+  icon.setAttribute("aria-hidden", "true");
+  return icon;
+}
+
 function pill(label, active, onClick) {
   const button = make("button", "pill", label);
   button.type = "button";
   button.setAttribute("aria-pressed", active);
-  button.addEventListener("click", onClick);
+  button.addEventListener("click", () => {
+    // Clicking redraws the pills, so put keyboard focus back on the same one.
+    const group = button.parentElement;
+    const position = [...group.children].indexOf(button);
+    onClick();
+    group.children[position].focus();
+  });
   return button;
 }
 
-function cover(book) {
+// size is Open Library's: M (medium) or L (large)
+function cover(book, size = "M") {
   const box = make("div", "cover");
   const fallback = () => box.replaceChildren(make("span", "", book.title));
   if (!book.coverId) {
@@ -152,7 +187,7 @@ function cover(book) {
   img.alt = "";
   img.loading = "lazy";
   img.addEventListener("error", fallback);
-  img.src = `https://covers.openlibrary.org/b/id/${book.coverId}-M.jpg`;
+  img.src = `https://covers.openlibrary.org/b/id/${book.coverId}-${size}.jpg`;
   box.append(img);
   return box;
 }
@@ -170,6 +205,8 @@ function bookInfo(book) {
 function saveButton(book) {
   const saved = shelf.find((b) => b.key === book.key);
   const button = make("button", saved ? `button status ${saved.status}` : "button quiet", saved ? STATUSES[saved.status] : "Save");
+  if (saved) button.prepend(statusIcon(saved.status));
+  button.dataset.key = book.key; // so updateShelf can find this button again
   button.type = "button";
   button.setAttribute("aria-label", `${saved ? STATUSES[saved.status] + ", edit" : "Save"}: ${book.title}`);
   button.addEventListener("click", () => openDialog(saved || book));
@@ -184,36 +221,77 @@ function emptyMessage(text) {
   return box;
 }
 
+// Shown in place of the books until the shelf has loaded.
+function shelfNotReady() {
+  if (shelfState === "loading") return make("p", "empty", "Getting your books…");
+  const box = make("div", "empty");
+  const retry = make("button", "button", "Try again");
+  retry.type = "button";
+  retry.addEventListener("click", openShelf);
+  box.append(make("p", "error", "We couldn't get your books."), retry);
+  return box;
+}
+
 // ---------- My shelf ----------
 
+// Every folder name in use, A to Z. A folder exists as long as a book is in it.
+function folderNames() {
+  const names = shelf.map((b) => b.folder).filter(Boolean);
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
+$("folder-filter-select").addEventListener("change", () => {
+  folderFilter = $("folder-filter-select").value;
+  renderShelf();
+});
+
 function renderShelf() {
+  const ready = shelfState === "ready";
+  document.querySelector(".stats").hidden = !ready;
+  $("shelf-filters").hidden = !ready;
+  $("folder-filter").hidden = !ready;
+  if (!ready) {
+    $("shelf-list").replaceChildren(shelfNotReady());
+    return;
+  }
+
   const stats = getStats(shelf);
   $("stat-month").textContent = stats.finishedThisMonth;
   $("stat-topic").textContent = stats.topTopic || "None yet";
   $("stat-quit").textContent =
     stats.quitPercent === null ? "None yet" : `${stats.quitPercent}% quit, ${100 - stats.quitPercent}% finished`;
 
+  const folders = folderNames();
+  if (!folders.includes(folderFilter)) folderFilter = ""; // its last book left
+  $("folder-filter").hidden = !folders.length;
+  $("folder-filter-select").replaceChildren(new Option("All folders", ""), ...folders.map((name) => new Option(name, name)));
+  $("folder-filter-select").value = folderFilter;
+  const inFolder = shelf.filter((b) => !folderFilter || b.folder === folderFilter);
+
   const filters = { all: "All", ...STATUSES };
   $("shelf-filters").replaceChildren(
     ...Object.entries(filters).map(([status, label]) => {
-      const count = status === "all" ? shelf.length : shelf.filter((b) => b.status === status).length;
-      return pill(`${label} ${count}`, status === shelfFilter, () => {
+      const count = status === "all" ? inFolder.length : inFolder.filter((b) => b.status === status).length;
+      const button = pill(`${label} ${count}`, status === shelfFilter, () => {
         shelfFilter = status;
         renderShelf();
       });
+      if (ICONS[status]) button.prepend(statusIcon(status));
+      return button;
     })
   );
 
-  const books = shelf.filter((b) => shelfFilter === "all" || b.status === shelfFilter);
+  const books = inFolder.filter((b) => shelfFilter === "all" || b.status === shelfFilter);
   if (!books.length) {
     $("shelf-list").replaceChildren(
-      emptyMessage(shelf.length ? `No books under "${filters[shelfFilter]}" yet.` : "Your shelf is empty. Save a book you've read and note what you thought of it.")
+      emptyMessage(shelf.length ? `No books under "${filters[shelfFilter]}"${folderFilter ? " in this folder" : ""} yet.` : "Your shelf is empty. Find a book and save it to start.")
     );
     return;
   }
   $("shelf-list").replaceChildren(
     ...books.map((book) => {
       const row = bookRow(book);
+      if (book.folder) row.querySelector(".book-info").append(make("p", "muted", `Folder: ${book.folder}`));
       if (book.reason) row.querySelector(".book-info").append(make("p", "reason", `“${book.reason}”`));
       return row;
     })
@@ -229,10 +307,15 @@ function bookRow(book) {
 // ---------- Read next ----------
 
 function renderNext() {
+  if (shelfState !== "ready") {
+    $("next-top").replaceChildren(shelfNotReady());
+    $("next-list").replaceChildren();
+    return;
+  }
   const ranked = rankBooks(shelf, results);
   renderDesk(ranked[0]?.book);
   if (!ranked.length) {
-    $("next-top").replaceChildren(emptyMessage("Save a few books or run a search, and your ranked list will show up here."));
+    $("next-top").replaceChildren(emptyMessage("Save a few books and we'll pick your next read."));
     $("next-list").replaceChildren();
     return;
   }
@@ -241,15 +324,19 @@ function renderNext() {
   const pick = make("article", "top-pick");
   const info = bookInfo(top.book);
   const why = make("p", "why", explainPick(top));
-  info.append(why, saveButton(top.book));
-  pick.append(cover(top.book), info);
+  const asking = make("p", "muted"); // "Asking the librarian…" while the model writes
+  asking.setAttribute("role", "status");
+  info.append(make("h4", "", "Why this one"), why, asking, saveButton(top.book));
+  pick.append(cover(top.book, "L"), info);
   $("next-top").replaceChildren(pick);
 
   // Only ask the model when this screen is open, so searching costs nothing.
   if (location.hash === "#next") {
+    asking.textContent = "Asking the librarian…";
     askWhy(top, shelf)
       .then((answer) => { if (answer) why.textContent = answer; })
-      .catch((error) => console.error(error)); // the instant explanation stays
+      .catch((error) => console.error(error)) // the instant explanation stays
+      .finally(() => { asking.textContent = ""; });
   }
 
   $("next-list").replaceChildren(
@@ -278,16 +365,42 @@ function openDialog(book) {
       radio.name = "status";
       radio.value = value;
       radio.checked = value === (book.status || "want");
-      label.append(radio, make("span", "", text));
+      label.append(radio, statusIcon(value), make("span", "", text));
       return label;
     })
   );
 
-  $("topic-select").replaceChildren(new Option("Other", ""), ...TOPICS.map((t) => new Option(t.name, t.name)));
-  $("topic-select").value = book.topic || "";
+  $("folder-select").replaceChildren(
+    new Option("No folder", ""),
+    ...folderNames().map((name) => new Option(name, name)),
+    new Option("New folder…", "") // always last, see choosingNewFolder()
+  );
+  $("folder-select").value = book.folder || "";
+  $("new-folder-input").value = "";
+  showNewFolderInput();
   $("reason-input").value = book.reason || "";
   $("remove-button").hidden = !isSaved;
+  $("dialog-error").textContent = "";
   $("book-dialog").showModal();
+}
+
+function choosingNewFolder() {
+  return $("folder-select").selectedIndex === $("folder-select").options.length - 1;
+}
+
+// Shows the name box only for "New folder…", and makes it required then.
+function showNewFolderInput() {
+  $("new-folder-input").hidden = !choosingNewFolder();
+  $("new-folder-input").required = choosingNewFolder();
+}
+
+$("folder-select").addEventListener("change", showNewFolderInput);
+
+function chosenFolder() {
+  if (!choosingNewFolder()) return $("folder-select").value;
+  const name = $("new-folder-input").value.trim();
+  // Typing "history" when "History" exists uses the one that exists.
+  return folderNames().find((f) => f.toLowerCase() === name.toLowerCase()) || name;
 }
 
 $("book-form").addEventListener("submit", async (event) => {
@@ -296,7 +409,7 @@ $("book-form").addEventListener("submit", async (event) => {
   const book = {
     ...editingBook,
     status,
-    topic: $("topic-select").value,
+    folder: chosenFolder(),
     reason: $("reason-input").value.trim(),
     // Keep the original finish date if it was already finished.
     finishedAt: status === "finished" ? editingBook.finishedAt || new Date().toISOString() : null,
@@ -308,11 +421,17 @@ $("remove-button").addEventListener("click", () => updateShelf(shelf.filter((b) 
 $("cancel-button").addEventListener("click", () => $("book-dialog").close());
 
 async function updateShelf(newShelf) {
+  $("dialog-error").textContent = "";
+  // Saving before the shelf has loaded would replace the real one.
+  if (shelfState !== "ready") {
+    $("dialog-error").textContent = "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again.";
+    return;
+  }
   try {
     await saveShelf(newShelf);
   } catch (error) {
     console.error(error);
-    alert("That didn't save. Please try again.");
+    $("dialog-error").textContent = "That didn't save. Please try again.";
     return;
   }
   shelf = newShelf;
@@ -321,12 +440,24 @@ async function updateShelf(newShelf) {
   renderShelf();
   renderBookcase();
   renderNext();
+
+  // The redraw replaced the button that opened the dialog, so focus its new copy.
+  const view = $(`view-${currentView}`);
+  const button = [...view.querySelectorAll("[data-key]")].find((b) => b.dataset.key === editingBook.key);
+  (button || view.querySelector("h1")).focus();
 }
 
 // ---------- The library (landing page) ----------
 
 // Muted leather colors for the spines of saved books.
 const SPINE_COLORS = ["#a8443a", "#2f7d58", "#c08a3e", "#4a6a8a", "#8a5a7a", "#d8c39a", "#5f7f3f", "#b5673a"];
+
+// Turns the book's key into a number, so it always gets the same color and height.
+function bookNumber(book) {
+  let number = 0;
+  for (const letter of book.key) number = (number * 31 + letter.charCodeAt(0)) % 100003;
+  return number;
+}
 
 // Draws one spine per saved book on the bookcase (at most 12), and the count on its label.
 function renderBookcase() {
@@ -338,9 +469,7 @@ function renderBookcase() {
 
   $("spines").replaceChildren(
     ...shelf.slice(0, 12).map((book, i) => {
-      // Turn the book's key into a number, so it always gets the same color and height.
-      let number = 0;
-      for (const letter of book.key) number = (number * 31 + letter.charCodeAt(0)) % 100003;
+      const number = bookNumber(book);
       const height = 92 + (Math.floor(number / 8) % 4) * 8;
       const x = 70 + (i % 6) * 42;
       const y = (i < 6 ? 155 : 295) - height;
@@ -355,12 +484,19 @@ function renderBookcase() {
 
   const count = `${shelf.length} ${shelf.length === 1 ? "book" : "books"}`;
   $("shelf-plate").textContent = shelf.length ? `My Shelf · ${count}` : "My Shelf";
+
+  // The same books in the 3D library
+  Walk.showBooks(
+    shelf.slice(0, 12).map((book) => ({ title: book.title, color: SPINE_COLORS[bookNumber(book) % SPINE_COLORS.length] })),
+    shelf.length ? `${count} saved` : "The books you saved"
+  );
 }
 
 // Puts the top pick's cover on the reading desk once there is a saved book.
 function renderDesk(topBook) {
   if (shelf.length && topBook) $("desk-pick").replaceChildren(cover(topBook));
   else $("desk-pick").replaceChildren();
+  Walk.showPick(shelf.length && topBook ? topBook : null);
 }
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -419,12 +555,14 @@ function showView() {
   document.body.classList.toggle("at-home", atHome);
   $("view-home").classList.remove("entering");
   $("view-home").classList.toggle("returning", atHome && previous !== null);
-  if (atHome) playLampsOnce();
+  if (atHome) Walk.show(previous);
+  else Walk.hide();
+  if (atHome && !Walk.isWalking()) playLampsOnce();
 
   if (previous === null || previous === currentView) return;
   window.scrollTo(0, 0);
   // Move keyboard focus: to the page's heading, or back to the object you used.
-  if (atHome) document.querySelector(`.object[href="#${previous}"]`).focus();
+  if (atHome) document.querySelector(`${Walk.isWalking() ? ".walk-links" : ".stage"} [href="#${previous}"]`).focus();
   else document.querySelector(`#view-${currentView} h1`).focus({ preventScroll: true });
 }
 
@@ -435,15 +573,30 @@ window.addEventListener("hashchange", () => {
 
 // ---------- Start ----------
 
-async function start() {
-  showView(); // the room appears right away, without waiting for the shelf
-  shelf = await loadShelf();
-  renderTopicButtons();
+// Loads the saved books. Also runs when someone presses "Try again".
+async function openShelf() {
+  shelfState = "loading";
+  renderShelf();
+  renderNext();
+  try {
+    shelf = await loadShelf();
+    shelfState = "ready";
+  } catch (error) {
+    console.error(error);
+    shelfState = "failed";
+  }
+  renderSearch();
   renderShelf();
   renderBookcase();
   renderNext();
+}
+
+async function start() {
+  showView(); // the room appears right away, without waiting for the shelf
+  renderTopicButtons();
+  await openShelf();
   $("search-input").value = TOPICS[0].name;
-  search(TOPICS[0].query);
+  search(TOPICS[0].name);
 }
 
 start();

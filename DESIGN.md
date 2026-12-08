@@ -108,6 +108,8 @@ Hover and keyboard focus do the same thing: the object moves (0.2s) and its bras
 | **Reading desk** | Desk, green lamp, open book | Lamp glows brighter | `#next` | Logged in with a saved book: the top pick's cover lies on the desk, same book as `#next`. Otherwise: a blank open book. |
 | **Front desk** | Counter with bell and sign-in book | Bell tilts | Log-in or log-out dialog (no route) | "Log in", or "Log out" with the user's name |
 
+**Until login is built** (it comes last; see PRD.md), treat everyone as logged in, with books saved in their browser. The front desk label reads "Front desk" and opens a note: "Your books are saved in this browser." Hide the header's Log in / Log out button.
+
 The bare case has decorative books only on the *background* shelves, so it's clear which books are yours.
 
 ### Going in and coming back
@@ -194,7 +196,7 @@ A little library voice, but always say what happened and what to do. Never use `
 | When | Text |
 |---|---|
 | Searching | Looking through the catalog… |
-| Nothing found | No books found for "seerah". Try fewer words. |
+| Nothing found | No books found for "startups". Try fewer words. |
 | Open Library fails | We couldn't reach the catalog. Check your connection and search again. |
 | Shelf loading | Getting your books… |
 | Shelf empty | Your shelf is empty. Find a book and save it to start. **[Find a book]** |
@@ -235,7 +237,7 @@ A little library voice, but always say what happened and what to do. Never use `
 - [ ] At 1920×1080, 1366×768 and 2560×1080, no object or label is cropped.
 - [ ] At 390×844 and 360×640, everything is readable and tappable with no sideways scroll.
 - [ ] Saving a book adds a spine to the bookcase; the desk and Read Next show the same pick.
-- [ ] Guests can look around and search; saving asks them to log in, then continues.
+- [ ] *(Once login is built)* Guests can look around and search; saving asks them to log in, then continues.
 - [ ] Every inner page has the back link, and browser Back works.
 - [ ] The whole site works by keyboard alone and with reduced motion on.
 - [ ] All pages and dialogs use the new palette; statuses show icon and word.
@@ -249,3 +251,10 @@ A little library voice, but always say what happened and what to do. Never use `
 - On phones, the room becomes stacked objects instead of a wide picture you pan across.
 - Inner pages keep a small header with page links, so you don't have to return to the room each time.
 - The exact colors, icons, object positions, timings and message wording, and keeping the current fonts.
+
+
+## Design Inspiration
+![alt text](image.png)
+![alt text](image-1.png)
+![alt text](image-2.png)
+![alt text](image-3.png)

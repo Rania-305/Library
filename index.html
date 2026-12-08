@@ -11,6 +11,30 @@
 
   <!-- THE LIBRARY (landing page). Sits outside main so it can fill the screen. -->
   <section id="view-home" class="view scene" aria-labelledby="library-sign">
+
+    <!-- The 3D library. walk.js shows this instead of the drawn room below when it can. -->
+    <div id="walk" class="walk" hidden>
+      <canvas id="walk-canvas" aria-hidden="true"></canvas>
+      <header class="walk-title">
+        <h1 tabindex="-1">Library</h1>
+        <p>Walk in. The doors are at the far end.</p>
+      </header>
+      <p class="walk-desk">Press E, or click the desk, to ring the bell</p>
+      <div class="walk-bar">
+        <div class="walk-links" role="group" aria-label="Go straight to">
+          <a href="#search">Search</a>
+          <a href="#shelf">My Shelf</a>
+          <a href="#next">Read Next</a>
+          <button class="login-button" type="button" aria-haspopup="dialog">Front desk</button>
+        </div>
+        <p class="walk-help">
+          <span class="for-mouse"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to walk. Drag to look. Click a door to go there.</span>
+          <span class="for-touch">Tap the floor to walk. Drag to look. Tap a door to go in.</span>
+        </p>
+        <button id="walk-off" type="button">Show drawing instead</button>
+      </div>
+    </div>
+
     <div class="stage">
 
       <!-- The room behind everything: walls, shelves, floor, wall lamps -->
@@ -197,6 +221,7 @@
       </button>
 
     </div>
+    <button id="walk-on" type="button">Walk around in 3D</button>
   </section>
 
   <header class="site-header">
@@ -224,6 +249,7 @@
 
       <div class="results-bar">
         <p id="search-status" role="status"></p>
+        <label class="check"><input id="show-textbooks" type="checkbox"> Show textbooks</label>
         <label>Sort
           <select id="sort-select">
             <option value="relevance">Best match</option>
@@ -246,6 +272,8 @@
         <div><dt>Quit vs. finished</dt><dd id="stat-quit"></dd></div>
       </dl>
       <div id="shelf-filters" class="pills" role="group" aria-label="Filter by status"></div>
+      <!-- Only shown once at least one book is in a folder -->
+      <label id="folder-filter" hidden>Folder <select id="folder-filter-select"></select></label>
       <div id="shelf-list" class="book-rows"></div>
     </section>
 
@@ -271,14 +299,18 @@
         <div id="status-options" class="status-options"></div>
       </fieldset>
 
-      <label for="topic-select">Topic</label>
-      <select id="topic-select"></select>
+      <label for="folder-select">Folder</label>
+      <select id="folder-select"></select>
+      <!-- Only shown after choosing "New folder…" -->
+      <input id="new-folder-input" type="text" maxlength="40" placeholder="Name your folder" aria-label="New folder name" autocomplete="off" hidden>
 
       <label for="reason-input">Why? <span class="muted">One line</span></label>
       <input id="reason-input" type="text" maxlength="140" placeholder="Loved the storytelling">
 
+      <p id="dialog-error" class="error" role="alert"></p>
+
       <div class="dialog-buttons">
-        <button id="remove-button" class="button quiet" type="button">Remove</button>
+        <button id="remove-button" class="button quiet danger" type="button">Remove</button>
         <span class="spacer"></span>
         <button id="cancel-button" class="button quiet" type="button">Cancel</button>
         <button class="button" type="submit">Save</button>
@@ -296,8 +328,13 @@
     </form>
   </dialog>
 
+  <!-- The light you walk into when you go through a door -->
+  <div id="walk-flash" aria-hidden="true"></div>
+
   <script src="storage.js"></script>
   <script src="recommend.js"></script>
+  <script src="hall.js"></script>
+  <script src="walk.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

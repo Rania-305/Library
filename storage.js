@@ -5,16 +5,15 @@
 //
 // A saved book looks like:
 // { key, title, authors, year, coverId, editions,   <- from Open Library
-//   status, topic, reason, finishedAt }             <- from the user
+//   topic,                                          <- from the search that found it, if any
+//   status, folder, reason, finishedAt }            <- from the user
 
 const SHELF_KEY = "library-shelf";
 
 async function loadShelf() {
-  try {
-    return JSON.parse(localStorage.getItem(SHELF_KEY)) || [];
-  } catch {
-    return []; // saved data was unreadable
-  }
+  // If the saved data can't be read, this fails on purpose. Returning an empty
+  // shelf instead would let the next save erase the real one.
+  return JSON.parse(localStorage.getItem(SHELF_KEY)) || [];
 }
 
 async function saveShelf(shelf) {

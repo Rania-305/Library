@@ -8,14 +8,14 @@ A personal library site where I log the books I read, write down *why* I loved o
 
 It's for me first, and then a few friends and family members who'll test it this week.
 
-My problem is that the books I actually want to read (Islamic history, Seerah, some business and startup stuff) are hard to find through normal recommendation apps. Those apps mostly push whatever's popular. I also forget what I thought about a book a few months after I finish it, so I end up picking my next read pretty randomly. I want one place that remembers what I read, why it worked for me or didn't, and uses that to point me to the next one.
+My problem is that the books I actually want to read (like some business and startup stuff) are hard to find through normal recommendation apps. Those apps mostly push whatever's popular. I also forget what I thought about a book a few months after I finish it, so I end up picking my next read pretty randomly. I want one place that remembers what I read, why it worked for me or didn't, and uses that to point me to the next one.
 
 ## The API
 
 - **Name:** Open Library Search API (free, no key needed)
 - **Docs:** <https://openlibrary.org/dev/docs/api/search>
 - **URL I opened in the browser:**
-  <https://openlibrary.org/search.json?q=ottoman+empire&fields=key,title,author_name,first_publish_year,cover_i,edition_count&limit=5>
+  <https://openlibrary.org/search.json?q=startups&fields=key,title,author_name,first_publish_year,cover_i,edition_count&limit=5>
 - **Fields I'll use from the response:**
     - `numFound`: how many results matched, so I can show "142 books found"
     - `docs`: the list of books that came back
@@ -28,7 +28,7 @@ My problem is that the books I actually want to read (Islamic history, Seerah, s
 
 ## What the user chooses
 
-- **The search:** you type a topic, title or author ("seerah," "ottoman empire," "startups"), and the page shows matching books with covers.
+- **The search:** you type a topic, title or author ("history," "psychology," "startups"), and the page shows matching books with covers.
 - **A topic filter:** quick buttons for the topics I care about. Clicking one changes the search and the results.
 - **A sort:** newest, oldest, or most editions.
 - **A status for each book you save:** *Want to read*, *Reading*, *Finished*, or *Quit*, plus a one-line reason ("too slow," "loved the storytelling"). This choice changes what shows up on your shelf and what the page recommends next.

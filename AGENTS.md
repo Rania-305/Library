@@ -25,11 +25,12 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 
 - No build step. Scripts are plain `<script>` tags that share globals, in this order: `storage.js`, `recommend.js`, `app.js`.
 - Book data: Open Library Search API, no key.
-- Planned, not built: Supabase login and database, and a Supabase Edge Function that calls DeepSeek.
+- Hosting: Vercel. It also runs `api/ask.js`, which calls DeepSeek so the key stays out of the browser.
+- Build last, not a priority: Supabase email and password login, and the database.
 
 | Route | Screen | Opened from the landing page by |
 |---|---|---|
-| `#home` | Landing page, the default (not built; `#search` is the default for now) | |
+| `#home` | Landing page, the default | |
 | `#search` | Search | Card catalog |
 | `#shelf` | My shelf | Bookcase |
 | `#next` | Read next | Reading desk |
@@ -42,7 +43,7 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 - `recommend.js`: Read Next scores (tune in `POINTS`), shelf stats, the "why this one" text.
 - `storage.js`: loads and saves the shelf (now in localStorage). Its top comment defines a saved book's fields.
 - `style.css`: all styling. Colors and fonts are variables in `:root`.
-- `api/ask.js`: empty.
+- `api/ask.js`: the Vercel function that sends a prompt to DeepSeek. Its key comes from Vercel's `OPENROUTER_API_KEY` setting.
 
 ## Keep these patterns
 
@@ -55,7 +56,7 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 
 ## Check every change by hand
 
-There are no automated tests. Open `index.html` in a browser. Each address has its own saved shelf. Then:
+There are no automated tests. Open `index.html` in a browser (`api/ask.js` only runs on Vercel, so the DeepSeek text won't work this way). Each address has its own saved shelf. Then:
 
 1. Try what you changed, then the basics: search, save a book, edit it, remove it, reload. The shelf should survive the reload. Use a test book; don't remove the owner's.
 2. Look for red errors in the browser console.
