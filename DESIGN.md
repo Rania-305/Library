@@ -200,7 +200,7 @@ A little library voice, but always say what happened and what to do. Never use `
 | Shelf empty | Your shelf is empty. Find a book and save it to start. **[Find a book]** |
 | Shelf won't load | We couldn't get your books. **[Try again]** |
 | Read Next empty | Save a few books and we'll pick your next read. **[Find a book]** |
-| Pick explanation loading | Asking the librarian… |
+| Pick explanation loading | Show the normal scoring reasons, with "Asking the librarian…" below them until the explanation replaces both. |
 | Pick explanation fails | Show the normal scoring reasons, with no error. |
 | Guest saves a book | Log in to save this book. *(After logging in, the save dialog opens for that book.)* |
 | Guest opens My Shelf | Log in to see your shelf. **[Log in]** |

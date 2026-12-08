@@ -47,15 +47,15 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 ## Keep these patterns
 
 - Show API and user text with `textContent` or `make()`, never `innerHTML`, so it can't run as code.
-- Only `storage.js` reads or writes the shelf. Keep `loadShelf` and `saveShelf` async; the database replaces their insides.
+- Only `storage.js` reads or writes the shelf. Keep its functions async. When adding the database, save one book at a time (see PRD.md); don't just swap the insides of `saveShelf`.
 - `recommend.js` never touches the page. It takes data in and returns data.
-- Change the shelf only through `updateShelf()`: it saves first, then redraws every screen.
+- Change the shelf only through `updateShelf()`: it saves first, then redraws every screen. The database work will change its insides.
 - Search waits 500 ms after typing stops and cancels the older request. Never send one per letter.
 - Keep the loading, empty and error messages, and the fallbacks for missing covers, authors and years.
 
 ## Check every change by hand
 
-There are no automated tests. Open `index.html` in a browser, or run `python -m http.server 8000` and visit `http://localhost:8000`. Each address has its own saved shelf. Then:
+There are no automated tests. Open `index.html` in a browser. Each address has its own saved shelf. Then:
 
 1. Try what you changed, then the basics: search, save a book, edit it, remove it, reload. The shelf should survive the reload. Use a test book; don't remove the owner's.
 2. Look for red errors in the browser console.
