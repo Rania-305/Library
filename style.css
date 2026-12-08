@@ -1,13 +1,25 @@
-/* Colours borrowed from Iznik (Ottoman) tiles: cobalt, turquoise and coral on white. */
+/* Old wood, brass and green lamps. The palette is explained in DESIGN.md. */
 :root {
-  --page: #ffffff;
-  --tint: #eef4f8;
-  --ink: #14233b;
-  --muted: #56657a;
-  --line: #d3dee7;
-  --cobalt: #1c4595;
-  --turquoise: #0b7078;
-  --coral: #b23a24;
+  --wood-deep: #24150c;
+  --wood: #4a2c1a;
+  --wood-light: #7a4a2a;
+  --brass: #d9b45b;
+  --glow: #f6dd94;
+  --paper: #faf4e4;
+  --paper-dark: #f0e5cc;
+  --ink: #2a1c12;
+  --muted: #665240;
+  --edge: #8a7150;
+  --lamp: #1f5a3f;
+  --lamp-dark: #174631;
+  --oxblood: #8c2a22;
+  /* Old color names the inner pages still use. Delete after restyling them. */
+  --page: var(--paper);
+  --tint: var(--paper-dark);
+  --line: var(--edge);
+  --cobalt: var(--lamp);
+  --turquoise: var(--lamp);
+  --coral: var(--oxblood);
   --title: Constantia, "Palatino Linotype", Palatino, Georgia, serif;
   --body: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
@@ -15,10 +27,10 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scrollbar-gutter: stable; }
-body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 var(--body); }
+body { margin: 0; background: var(--wood-deep); color: var(--ink); font: 1rem/1.5 var(--body); }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
 h1, h2, h3 { font-variant-numeric: lining-nums; }
-h1, h2, h3, .logo { font-family: var(--title); line-height: 1.2; }
+h1, h2, h3 { font-family: var(--title); line-height: 1.2; }
 h1 { font-size: 2.25rem; margin-bottom: 1.25rem; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--turquoise); outline-offset: 2px; }
@@ -26,33 +38,35 @@ button, input, select { font: inherit; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Header */
-.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2rem; padding: 1rem max(1.25rem, calc((100% - 70rem) / 2)); background: var(--cobalt); color: #fff; }
+.site-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2rem; padding: 1rem max(1.25rem, calc((100% - 70rem) / 2)); background: var(--wood-deep); color: var(--paper); }
 .site-header a { color: inherit; text-decoration: none; }
-.site-header :focus-visible { outline-color: #fff; }
-.logo { font-size: 1.5rem; font-weight: 700; }
+.site-header :focus-visible { outline-color: var(--brass); }
+.back-link { display: inline-flex; align-items: center; min-height: 2.75rem; font-family: var(--title); font-size: 1.125rem; }
+.back-link:hover { text-decoration: underline !important; }
 nav { display: flex; gap: 1.5rem; }
 nav a { padding: .35rem 0; border-bottom: 3px solid transparent; }
-nav a:hover, nav a[aria-current] { border-color: #6fd3d6; }
-.account { margin-left: auto; font-size: .875rem; color: #d5e0f5; }
+nav a:hover, nav a[aria-current] { border-color: var(--brass); }
+.site-header .login-button { min-height: 2.75rem; margin-left: auto; padding: .35rem 1rem; border: 1px solid var(--brass); border-radius: 6px; background: none; cursor: pointer; }
+.site-header .login-button:hover { background: var(--wood); }
 
-main { max-width: 72.5rem; min-height: 70vh; margin: 0 auto; padding: 2.5rem 1.25rem; }
-footer { padding: 1.5rem; text-align: center; font-size: .875rem; color: var(--muted); }
-footer a { color: var(--cobalt); }
+main { max-width: 72.5rem; min-height: 70vh; margin: 0 auto; padding: 2.5rem 1.25rem; background: var(--paper); }
+footer { padding: 1.5rem; text-align: center; font-size: .875rem; color: var(--paper); }
+footer a { color: inherit; }
 
 /* Buttons and fields */
-.button { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--cobalt); border-radius: 6px; background: var(--cobalt); color: #fff; text-decoration: none; cursor: pointer; }
+.button { display: inline-block; padding: .5rem 1rem; border: 1px solid var(--cobalt); border-radius: 6px; background: var(--cobalt); color: var(--paper); text-decoration: none; cursor: pointer; }
 .button:hover { filter: brightness(1.15); }
-.button.quiet { background: #fff; color: var(--cobalt); }
+.button.quiet { background: var(--paper); color: var(--cobalt); }
 .button.quiet:hover { background: var(--tint); filter: none; }
-.button.status { background: #fff; color: var(--cobalt); font-weight: 600; }
-.button.status.finished { border-color: var(--turquoise); background: var(--turquoise); color: #fff; }
-.button.status.reading { background: var(--cobalt); color: #fff; }
+.button.status { background: var(--paper); color: var(--cobalt); font-weight: 600; }
+.button.status.finished { border-color: var(--turquoise); background: var(--turquoise); color: var(--paper); }
+.button.status.reading { border-color: var(--edge); background: var(--brass); color: var(--wood-deep); }
 .button.status.quit { border-color: var(--coral); color: var(--coral); }
-input[type="search"], input[type="text"], select { padding: .5rem .75rem; border: 1px solid #8494a6; border-radius: 6px; background: #fff; }
+input[type="search"], input[type="text"], select { padding: .5rem .75rem; border: 1px solid #8494a6; border-radius: 6px; background: var(--paper); }
 .pills { display: flex; flex-wrap: wrap; gap: .5rem; }
-.pill { padding: .35rem .9rem; border: 1px solid var(--line); border-radius: 99px; background: #fff; cursor: pointer; }
+.pill { padding: .35rem .9rem; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); cursor: pointer; }
 .pill:hover { border-color: var(--cobalt); }
-.pill[aria-pressed="true"] { border-color: var(--cobalt); background: var(--cobalt); color: #fff; }
+.pill[aria-pressed="true"] { border-color: var(--cobalt); background: var(--lamp); color: var(--paper); }
 
 /* Search */
 #search-form { display: flex; gap: .5rem; margin-bottom: 1rem; }
@@ -82,13 +96,13 @@ input[type="search"], input[type="text"], select { padding: .5rem .75rem; border
 
 /* Read next */
 .top-pick { display: grid; grid-template-columns: 11rem 1fr; gap: 2rem; align-items: center; margin-bottom: 1.5rem; padding: 2rem; border-radius: 8px; background: var(--tint); }
-.top-pick .cover { background: #fff; }
+.top-pick .cover { background: var(--paper); }
 .top-pick h3 { font-size: 1.75rem; }
 .why { max-width: 36rem; margin: 1rem 0; font-size: 1.0625rem; }
 
 /* Dialog */
-dialog { width: min(30rem, calc(100% - 2rem)); padding: 1.75rem; border: 0; border-radius: 10px; color: var(--ink); }
-dialog::backdrop { background: rgb(20 35 59 / .6); }
+dialog { width: min(30rem, calc(100% - 2rem)); padding: 1.75rem; border: 0; border-top: 4px solid var(--brass); background: var(--paper); border-radius: 10px; color: var(--ink); }
+dialog::backdrop { background: rgb(36 21 12 / .75); }
 legend { margin-bottom: .35rem; padding: 0; font-weight: 600; }
 #book-form > label { display: block; margin: 1.25rem 0 .35rem; padding: 0; font-weight: 600; }
 #book-form > select, #book-form > input { width: 100%; }
@@ -102,10 +116,90 @@ input[type="radio"] { accent-color: var(--cobalt); }
 
 @media (max-width: 40rem) {
   main { padding-top: 1.5rem; }
-  .account { display: none; }
+  .site-header nav { order: 3; width: 100%; }
   .book-grid { grid-template-columns: 1fr 1fr; gap: 1.75rem 1rem; }
   .book-row { grid-template-columns: 4rem 1fr; }
   .book-row .button { grid-column: 2; justify-self: start; }
   .top-pick { grid-template-columns: 1fr; padding: 1.25rem; }
   .top-pick .cover { width: 8rem; }
+}
+
+/* ---------- The library (landing page) ---------- */
+
+.at-home > .site-header, .at-home > main, .at-home > footer { display: none; }
+html:has(.at-home) { scrollbar-gutter: auto; }
+
+/* The stage is a 16:9 picture that covers the screen; its edges may be cropped. */
+.scene { position: fixed; inset: 0; overflow: hidden; background: var(--wood-deep); color: var(--paper); }
+.stage { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(max(100vw, 177.78svh), 233.33svh); aspect-ratio: 16 / 9; }
+.room, .dimmer { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dimmer { background: #000; opacity: 0; }
+
+.sign { position: absolute; left: 35%; top: 13%; width: 30%; min-height: 11%; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 3px solid var(--brass); border-radius: 6px; background: var(--wood-deep); text-align: center; }
+.sign h1 { margin: 0; font-size: min(clamp(2.25rem, 5vw, 4rem), max(2.25rem, 6svh)); line-height: 1.2; letter-spacing: .12em; text-indent: .12em; }
+.sign p { line-height: 1.3; }
+
+.object { position: absolute; display: block; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; text-decoration: none; cursor: pointer; }
+.catalog { left: 14%; top: 46%; width: 20%; height: 32%; }
+.bookcase { left: 38%; top: 26%; width: 24%; height: 36%; }
+.desk { left: 66%; top: 50%; width: 20%; height: 30%; }
+.front-desk { left: 38%; top: 68%; width: 24%; height: 18%; }
+.art { position: absolute; inset: 0; }
+.art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.plate { position: absolute; left: 50%; bottom: 5%; translate: -50%; padding: .3rem .9rem; border: 1px solid var(--wood-deep); border-radius: 4px; background: var(--brass); color: var(--wood-deep); font: 700 1.125rem/1.3 var(--title); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
+.object:is(:hover, :focus-visible) .plate { background: var(--glow); }
+.scene :focus-visible { outline: 3px solid var(--brass); outline-offset: 0; box-shadow: 0 0 0 6px var(--wood-deep); }
+
+/* Today's pick, propped on the reading desk */
+#desk-pick { position: absolute; left: 24%; top: 20%; width: 21%; rotate: -4deg; }
+#desk-pick .cover { background: var(--lamp); box-shadow: 0 3px 8px rgb(0 0 0 / .6); }
+#desk-pick .cover img { object-fit: cover; }
+#desk-pick .cover span { font-size: .625rem; color: var(--paper); }
+.desk:has(#desk-pick > *) .blank-book { display: none; }
+
+.lamp-glow { opacity: .6; pointer-events: none; }
+.desk:is(:hover, :focus-visible) .lamp-glow { opacity: 1; }
+
+/* Movement, only for people who haven't asked their device for less of it */
+@media (prefers-reduced-motion: no-preference) {
+  .drawer, .ladder, .bell { transition: transform .2s; }
+  .lamp-glow { transition: opacity .2s; }
+  .bell { transform-box: fill-box; transform-origin: 50% 100%; }
+  .object:is(:hover, :focus-visible) .drawer { transform: translateY(18px); }
+  .object:is(:hover, :focus-visible) .ladder { transform: translateX(-20px); }
+  .object:is(:hover, :focus-visible) .bell { transform: rotate(-12deg); }
+
+  .scene.returning { animation: appear .2s; }
+  .scene.entering .stage { scale: 1.4; opacity: 0; transition: scale .35s ease-in, opacity .35s ease-in; }
+
+  /* First visit: the lamps come on one by one */
+  .lights-on .dimmer { animation: fade-out 1s .2s both; }
+  .lights-on .lamp-glow { animation: appear .4s both; }
+  .lights-on .front { animation-delay: .2s; }
+  .lights-on .reading { animation-delay: .5s; }
+  .lights-on .wall { animation-delay: .8s; }
+}
+@keyframes appear { from { opacity: 0; } }
+@keyframes fade-out { from { opacity: .6; } to { opacity: 0; } }
+
+/* Phones and other small or squarish screens: the same objects, stacked */
+@media (max-width: 52rem), (max-aspect-ratio: 4/3), (max-height: 32rem) {
+  .scene { position: static; min-height: 100svh; background: linear-gradient(var(--wood) 70%, #2f1b0e 70%); }
+  .stage { position: relative; left: auto; top: auto; translate: none; width: 100%; max-width: 40rem; aspect-ratio: auto; margin: 0 auto; padding: .75rem; display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .room { display: none; }
+  .sign, .object { position: relative; left: auto; top: auto; width: auto; height: auto; }
+  .sign, .catalog, .bookcase { grid-column: 1 / -1; }
+  .sign { min-height: 100px; padding: .5rem; }
+  .sign h1 { font-size: 2.25rem; }
+  .object { min-width: 0; background: rgb(36 21 12 / .5); }
+  .catalog { height: 132px; }
+  .bookcase { height: 180px; }
+  .desk, .front-desk { height: 160px; }
+  .art { inset: auto; left: 50%; bottom: 6px; translate: -50%; max-width: 94%; }
+  .catalog .art { height: 120px; aspect-ratio: 400 / 360; }
+  .bookcase .art { height: 168px; aspect-ratio: 474 / 400; }
+  .desk .art { height: 138px; aspect-ratio: 400 / 338; }
+  .front-desk .art { width: 94%; aspect-ratio: 474 / 200; }
+  .plate { bottom: 8px; }
+  #spines > :nth-child(n + 9) { display: none; }
 }

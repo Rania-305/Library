@@ -230,6 +230,7 @@ function bookRow(book) {
 
 function renderNext() {
   const ranked = rankBooks(shelf, results);
+  renderDesk(ranked[0]?.book);
   if (!ranked.length) {
     $("next-top").replaceChildren(emptyMessage("Save a few books or run a search, and your ranked list will show up here."));
     $("next-list").replaceChildren();
@@ -318,21 +319,113 @@ async function updateShelf(newShelf) {
   $("book-dialog").close();
   renderSearch();
   renderShelf();
+  renderBookcase();
   renderNext();
+}
+
+// ---------- The library (landing page) ----------
+
+// Muted leather colors for the spines of saved books.
+const SPINE_COLORS = ["#a8443a", "#2f7d58", "#c08a3e", "#4a6a8a", "#8a5a7a", "#d8c39a", "#5f7f3f", "#b5673a"];
+
+// Draws one spine per saved book on the bookcase (at most 12), and the count on its label.
+function renderBookcase() {
+  const draw = (tag, attributes) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+  };
+
+  $("spines").replaceChildren(
+    ...shelf.slice(0, 12).map((book, i) => {
+      // Turn the book's key into a number, so it always gets the same color and height.
+      let number = 0;
+      for (const letter of book.key) number = (number * 31 + letter.charCodeAt(0)) % 100003;
+      const height = 92 + (Math.floor(number / 8) % 4) * 8;
+      const x = 70 + (i % 6) * 42;
+      const y = (i < 6 ? 155 : 295) - height;
+      const spine = draw("g", { fill: SPINE_COLORS[number % SPINE_COLORS.length] });
+      spine.append(
+        draw("rect", { x, y, width: 36, height, rx: 2 }),
+        draw("path", { d: `M${x} ${y + 14}h36M${x} ${y + height - 16}h36`, stroke: "#f6dd94", "stroke-width": 3 })
+      );
+      return spine;
+    })
+  );
+
+  const count = `${shelf.length} ${shelf.length === 1 ? "book" : "books"}`;
+  $("shelf-plate").textContent = shelf.length ? `My Shelf · ${count}` : "My Shelf";
+}
+
+// Puts the top pick's cover on the reading desk once there is a saved book.
+function renderDesk(topBook) {
+  if (shelf.length && topBook) $("desk-pick").replaceChildren(cover(topBook));
+  else $("desk-pick").replaceChildren();
+}
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Clicking an object zooms toward it, then changes the route.
+for (const object of document.querySelectorAll("a.object")) {
+  object.addEventListener("click", (event) => {
+    // Let Ctrl/Cmd/Shift-click open a new tab or window as usual.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || reducedMotion.matches) return;
+    event.preventDefault();
+    const scene = $("view-home");
+    if (scene.classList.contains("entering")) return; // already on the way in
+    const middleX = object.offsetLeft + object.offsetWidth / 2;
+    const middleY = object.offsetTop + object.offsetHeight / 2;
+    object.parentElement.style.transformOrigin = `${middleX}px ${middleY}px`;
+    scene.classList.add("entering");
+    setTimeout(() => { location.hash = object.hash; }, 350);
+  });
+}
+
+// The lamps come on one by one, once per browser session.
+function playLampsOnce() {
+  try {
+    if (sessionStorage.getItem("lamps-lit")) return;
+    sessionStorage.setItem("lamps-lit", "yes");
+  } catch {
+    return; // storage is blocked: start with the lamps lit
+  }
+  $("view-home").classList.add("lights-on");
+  setTimeout(() => $("view-home").classList.remove("lights-on"), 1400);
+}
+
+for (const button of document.querySelectorAll(".login-button")) {
+  button.addEventListener("click", () => $("login-dialog").showModal());
 }
 
 // ---------- Switching screens ----------
 
+let currentView = null; // null until the first screen is shown
+
 function showView() {
-  const names = ["search", "shelf", "next"];
-  const current = names.includes(location.hash.slice(1)) ? location.hash.slice(1) : "search";
+  const names = ["home", "search", "shelf", "next"];
+  const previous = currentView;
+  const wanted = location.hash.slice(1);
+  currentView = names.includes(wanted) ? wanted : "home";
+
   for (const name of names) {
-    $(`view-${name}`).hidden = name !== current;
+    $(`view-${name}`).hidden = name !== currentView;
     const link = document.querySelector(`nav a[href="#${name}"]`);
-    if (name === current) link.setAttribute("aria-current", "page");
+    if (!link) continue; // the library has no nav link
+    if (name === currentView) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
+
+  const atHome = currentView === "home";
+  document.body.classList.toggle("at-home", atHome);
+  $("view-home").classList.remove("entering");
+  $("view-home").classList.toggle("returning", atHome && previous !== null);
+  if (atHome) playLampsOnce();
+
+  if (previous === null || previous === currentView) return;
   window.scrollTo(0, 0);
+  // Move keyboard focus: to the page's heading, or back to the object you used.
+  if (atHome) document.querySelector(`.object[href="#${previous}"]`).focus();
+  else document.querySelector(`#view-${currentView} h1`).focus({ preventScroll: true });
 }
 
 window.addEventListener("hashchange", () => {
@@ -343,10 +436,11 @@ window.addEventListener("hashchange", () => {
 // ---------- Start ----------
 
 async function start() {
+  showView(); // the room appears right away, without waiting for the shelf
   shelf = await loadShelf();
-  showView();
   renderTopicButtons();
   renderShelf();
+  renderBookcase();
   renderNext();
   $("search-input").value = TOPICS[0].name;
   search(TOPICS[0].query);

@@ -6,24 +6,214 @@
   <title>Library</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<!-- "at-home" hides the header, main and footer. showView() in app.js switches it. -->
+<body class="at-home">
+
+  <!-- THE LIBRARY (landing page). Sits outside main so it can fill the screen. -->
+  <section id="view-home" class="view scene" aria-labelledby="library-sign">
+    <div class="stage">
+
+      <!-- The room behind everything: walls, shelves, floor, wall lamps -->
+      <svg class="room" viewBox="0 0 1600 900" aria-hidden="true">
+        <defs>
+          <radialGradient id="room-glow">
+            <stop offset="0" stop-color="var(--glow)" stop-opacity=".6"/>
+            <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="room-shade" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--wood-deep)" stop-opacity=".75"/>
+            <stop offset="1" stop-color="var(--wood-deep)" stop-opacity=".1"/>
+          </linearGradient>
+          <!-- One shelf of old books, repeated across the walls -->
+          <pattern id="room-books" width="180" height="92" patternUnits="userSpaceOnUse">
+            <rect width="180" height="92" fill="#1a0e07"/>
+            <g fill="#54261c"><rect x="2" y="18" width="16" height="64"/><rect x="72" y="24" width="18" height="58"/><rect x="141" y="16" width="13" height="66"/></g>
+            <g fill="#263a2c"><rect x="19" y="26" width="13" height="56"/><rect x="91" y="14" width="13" height="68"/><rect x="119" y="22" width="20" height="60"/></g>
+            <g fill="#634424"><rect x="33" y="14" width="20" height="68"/><rect x="105" y="28" width="13" height="54"/></g>
+            <g fill="#2c3440"><rect x="54" y="22" width="16" height="60"/><rect x="156" y="26" width="19" height="56"/></g>
+            <g fill="var(--brass)" opacity=".45"><rect x="33" y="26" width="20" height="3"/><rect x="33" y="68" width="20" height="3"/><rect x="72" y="36" width="18" height="3"/><rect x="119" y="34" width="20" height="3"/><rect x="2" y="30" width="16" height="3"/></g>
+            <rect y="82" width="180" height="10" fill="var(--wood)"/>
+            <rect y="82" width="180" height="2" fill="var(--wood-light)"/>
+          </pattern>
+          <pattern id="room-rail" width="26" height="52" patternUnits="userSpaceOnUse" y="218">
+            <rect x="10" width="6" height="52" fill="var(--wood-light)"/><circle cx="13" cy="26" r="6" fill="var(--wood-light)"/>
+          </pattern>
+        </defs>
+
+        <rect width="1600" height="900" fill="var(--wood-deep)"/>
+        <rect width="1600" height="560" fill="url(#room-books)"/>
+
+        <!-- Middle wall, with an arch behind the sign and the bookcase -->
+        <rect x="540" width="520" height="560" fill="var(--wood)"/>
+        <path d="M590 560V250Q590 70 800 70T1010 250V560Z" fill="#35200f" stroke="var(--wood-light)" stroke-width="6"/>
+
+        <!-- Balconies -->
+        <g id="balcony">
+          <rect y="218" width="540" height="52" fill="url(#room-rail)"/>
+          <rect y="210" width="540" height="10" fill="var(--wood-light)"/>
+          <rect y="270" width="540" height="26" fill="var(--wood)"/>
+          <rect y="270" width="540" height="4" fill="var(--wood-light)"/>
+        </g>
+        <use href="#balcony" x="1060"/>
+
+        <!-- Columns -->
+        <g id="column">
+          <rect x="536" width="48" height="560" fill="var(--wood)"/>
+          <path d="M548 30V530M560 30V530M572 30V530" stroke="#35200f" stroke-width="4"/>
+          <rect x="528" width="64" height="26" fill="var(--wood-light)"/>
+          <rect x="528" y="530" width="64" height="30" fill="var(--wood-light)"/>
+        </g>
+        <use href="#column" x="480"/>
+        <g fill="var(--wood)"><rect x="180" width="26" height="560"/><rect x="1394" width="26" height="560"/></g>
+        <rect width="1600" height="560" fill="url(#room-shade)"/>
+
+        <!-- Floor and rug -->
+        <rect y="560" width="1600" height="340" fill="#3a2212"/>
+        <path d="M800 400L-500 900M800 400L-100 900M800 400L240 900M800 400L540 900M800 400L1060 900M800 400L1360 900M800 400L1700 900M800 400L2100 900" stroke="var(--wood-deep)" stroke-width="3" opacity=".6" clip-path="inset(160px 0 0 0)"/>
+        <rect y="552" width="1600" height="12" fill="var(--wood-deep)"/>
+        <path d="M560 640H1040L1240 890H360Z" fill="#5e1f19"/>
+        <path d="M576 654H1024L1204 876H396Z" fill="none" stroke="var(--brass)" stroke-width="4" opacity=".6"/>
+
+        <g fill="#000" opacity=".35">
+          <ellipse cx="800" cy="560" rx="210" ry="14"/><ellipse cx="384" cy="700" rx="180" ry="18"/>
+          <ellipse cx="1216" cy="718" rx="180" ry="18"/><ellipse cx="800" cy="772" rx="215" ry="18"/>
+        </g>
+
+        <!-- Wall lamps -->
+        <g id="wall-lamp">
+          <circle class="lamp-glow wall" cx="560" cy="345" r="190" fill="url(#room-glow)"/>
+          <path d="M560 385V350" stroke="var(--brass)" stroke-width="6"/><circle cx="560" cy="388" r="9" fill="var(--brass)"/>
+          <path d="M540 350L548 316H572L580 350Z" fill="var(--glow)"/>
+        </g>
+        <use href="#wall-lamp" x="480"/>
+      </svg>
+
+      <!-- Darkens the room, never the labels, while the lamps come on -->
+      <div class="dimmer" aria-hidden="true"></div>
+
+      <header class="sign">
+        <h1 id="library-sign" tabindex="-1">Library</h1>
+        <p>Where would you like to go?</p>
+      </header>
+
+      <a class="object catalog" href="#search">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 400 360">
+            <defs>
+              <pattern id="drawers" x="32" y="46" width="84" height="62" patternUnits="userSpaceOnUse">
+                <rect x="3" y="3" width="78" height="56" rx="2" fill="var(--wood-light)"/>
+                <rect x="24" y="11" width="36" height="16" fill="var(--paper)"/>
+                <circle cx="42" cy="43" r="6" fill="var(--brass)"/>
+              </pattern>
+            </defs>
+            <path d="M40 330V360H62V330M338 330V360H360V330" fill="var(--wood-deep)"/>
+            <rect x="22" y="36" width="356" height="304" fill="var(--wood)"/>
+            <rect x="10" y="20" width="380" height="18" rx="3" fill="var(--wood-light)"/>
+            <rect x="32" y="46" width="336" height="248" fill="var(--wood-deep)"/>
+            <rect x="32" y="46" width="336" height="248" fill="url(#drawers)"/>
+            <!-- The drawer that slides out -->
+            <rect x="119" y="111" width="78" height="56" fill="var(--wood-deep)"/>
+            <path d="M126 113H190V150H126Z" fill="var(--paper)"/><path d="M130 118H186M130 124H186" stroke="var(--edge)" stroke-width="2"/>
+            <g class="drawer">
+              <rect x="119" y="111" width="78" height="56" rx="2" fill="#8a5833"/>
+              <rect x="140" y="119" width="36" height="16" fill="var(--paper)"/><circle cx="158" cy="151" r="6" fill="var(--brass)"/>
+            </g>
+          </svg>
+        </span>
+        <span class="plate">Search</span>
+      </a>
+
+      <a class="object bookcase" href="#shelf">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 474 400">
+            <rect x="40" y="8" width="394" height="392" fill="var(--wood)"/>
+            <rect x="28" width="418" height="20" rx="3" fill="var(--wood-light)"/>
+            <path d="M58 32H416V158H58ZM58 170H416V298H58Z" fill="#1a0e07"/>
+            <path d="M58 158H416M58 298H416" stroke="var(--wood-light)" stroke-width="6"/>
+            <rect x="64" y="314" width="346" height="74" fill="none" stroke="var(--wood-light)" stroke-width="3"/>
+            <!-- app.js draws one spine here for each saved book -->
+            <g id="spines"></g>
+            <path d="M40 26H434" stroke="var(--brass)" stroke-width="5"/>
+            <g class="ladder" fill="none" stroke="#a8703f" stroke-width="9">
+              <path d="M350 22L342 392M396 22L404 392"/>
+              <path d="M349 70H398M348 120H399M347 170H400M346 220H401M345 270H402M344 320H403M343 366H404" stroke-width="7"/>
+            </g>
+          </svg>
+        </span>
+        <span id="shelf-plate" class="plate">My Shelf</span>
+      </a>
+
+      <a class="object desk" href="#next">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 400 338">
+            <defs>
+              <radialGradient id="desk-glow">
+                <stop offset="0" stop-color="var(--glow)" stop-opacity=".75"/>
+                <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect x="24" y="206" width="352" height="90" fill="#35200f"/>
+            <path d="M24 206H124V338H24ZM276 206H376V338H276Z" fill="var(--wood)"/>
+            <path d="M34 222H114V262H34ZM34 274H114V324H34ZM286 222H366V262H286ZM286 274H366V324H286Z" fill="none" stroke="var(--wood-light)" stroke-width="3"/>
+            <rect x="8" y="190" width="384" height="20" rx="3" fill="var(--wood-light)"/>
+            <ellipse class="lamp-glow reading" cx="290" cy="150" rx="150" ry="110" fill="url(#desk-glow)"/>
+            <path d="M262 190Q262 180 290 180T318 190ZM286 182V104H294V182Z" fill="var(--brass)"/>
+            <path d="M228 118Q232 76 290 76T352 118Z" fill="#2f7d58"/><path d="M228 118H352V124H228Z" fill="var(--glow)"/>
+            <!-- A blank open book, until there is a pick to show -->
+            <g class="blank-book">
+              <path d="M66 190L80 158Q114 148 140 164Q166 148 200 158L214 190Q166 180 140 192Q114 180 66 190Z" fill="var(--paper)"/>
+              <path d="M140 164V192M90 168Q112 162 130 170M86 177Q110 171 130 179M150 170Q170 162 190 168M150 179Q170 171 194 177" fill="none" stroke="var(--edge)" stroke-width="2"/>
+            </g>
+          </svg>
+          <!-- app.js puts the top pick's cover here -->
+          <span id="desk-pick"></span>
+        </span>
+        <span class="plate">Read Next</span>
+      </a>
+
+      <button class="object front-desk login-button" type="button" aria-haspopup="dialog">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 474 200">
+            <defs>
+              <radialGradient id="front-glow">
+                <stop offset="0" stop-color="var(--glow)" stop-opacity=".7"/>
+                <stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <rect x="18" y="84" width="438" height="116" fill="var(--wood)"/>
+            <path d="M32 100H152V188H32ZM166 100H308V188H166ZM322 100H442V188H322Z" fill="#3d2414" stroke="var(--wood-light)" stroke-width="3"/>
+            <rect x="2" y="70" width="470" height="18" rx="3" fill="var(--wood-light)"/>
+            <ellipse class="lamp-glow front" cx="90" cy="46" rx="120" ry="80" fill="url(#front-glow)"/>
+            <path d="M68 70Q68 62 90 62T112 70ZM87 64V22H93V64Z" fill="var(--brass)"/>
+            <path d="M46 30Q50 2 90 2T134 30Z" fill="#2f7d58"/><path d="M46 30H134V35H46Z" fill="var(--glow)"/>
+            <path d="M176 70L188 48Q214 42 236 54Q258 42 284 48L296 70Q258 62 236 71Q214 62 176 70Z" fill="var(--paper)"/>
+            <path d="M236 54V71M262 60L290 30" stroke="var(--ink)" stroke-width="3"/>
+            <g class="bell" fill="var(--brass)">
+              <path d="M350 64Q352 34 380 34T410 64Z"/><circle cx="380" cy="30" r="5"/><rect x="342" y="64" width="76" height="6" rx="2"/>
+            </g>
+          </svg>
+        </span>
+        <span class="plate">Log in</span>
+      </button>
+
+    </div>
+  </section>
 
   <header class="site-header">
-    <a class="logo" href="#search">Library</a>
+    <a class="back-link" href="#home">← Back to the library</a>
     <nav aria-label="Main">
       <a href="#search">Search</a>
-      <a href="#shelf">My shelf</a>
-      <a href="#next">Read next</a>
+      <a href="#shelf">My Shelf</a>
+      <a href="#next">Read Next</a>
     </nav>
-    <!-- TODO (login): replace with a Log in button / the user's name -->
-    <span class="account">Saved on this device</span>
+    <button class="login-button" type="button" aria-haspopup="dialog">Log in</button>
   </header>
 
   <main>
 
     <!-- SEARCH -->
-    <section id="view-search" class="view">
-      <h1>Find a book</h1>
+    <section id="view-search" class="view" hidden>
+      <h1 tabindex="-1">Find a book</h1>
       <form id="search-form" role="search">
         <label class="sr-only" for="search-input">Topic, title or author</label>
         <input id="search-input" type="search" placeholder="Topic, title or author" autocomplete="off">
@@ -49,7 +239,7 @@
 
     <!-- MY SHELF -->
     <section id="view-shelf" class="view" hidden>
-      <h1>My shelf</h1>
+      <h1 tabindex="-1">My Shelf</h1>
       <dl class="stats">
         <div><dt>Finished this month</dt><dd id="stat-month"></dd></div>
         <div><dt>Most-read topic</dt><dd id="stat-topic"></dd></div>
@@ -61,7 +251,7 @@
 
     <!-- READ NEXT -->
     <section id="view-next" class="view" hidden>
-      <h1>Read next</h1>
+      <h1 tabindex="-1">Read Next</h1>
       <div id="next-top"></div>
       <div id="next-list" class="book-rows"></div>
     </section>
@@ -93,6 +283,16 @@
         <button id="cancel-button" class="button quiet" type="button">Cancel</button>
         <button class="button" type="submit">Save</button>
       </div>
+    </form>
+  </dialog>
+
+  <!-- FRONT DESK. TODO (login): the real log-in form goes here. -->
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <h2 id="login-title">Front desk</h2>
+    <p>Logging in isn't ready yet. For now, your books are saved in this browser.</p>
+    <form method="dialog" class="dialog-buttons">
+      <span class="spacer"></span>
+      <button class="button">Close</button>
     </form>
   </dialog>
 
