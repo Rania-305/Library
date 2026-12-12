@@ -58,10 +58,37 @@ function tooManyCalls(visitor) {
   return calls.get(visitor) > CALLS_PER_MINUTE;
 }
 
+// Only logged-in people may ask, so strangers who find this address can't use up the key.
+// The page sends the user's login token; Supabase says whether it's real and still valid.
+// Same setting names as api/config.js.
+const URL_NAMES = ["SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_URL"];
+const KEY_NAMES = ["SUPABASE_ANON_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"];
+const setting = (names) => names.map((name) => process.env[name]).find(Boolean) || "";
+
+async function isLoggedIn(request) {
+  const token = (request.headers.get("authorization") || "").replace(/^Bearer /i, "");
+  const url = setting(URL_NAMES);
+  const key = setting(KEY_NAMES);
+  if (!token || !url || !key) return false;
+  try {
+    const response = await fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: key, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    return response.ok;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
+}
+
 export default {
   async fetch(request) {
     if (request.method !== "POST") {
       return Response.json({ error: "Send a POST request." }, { status: 405 });
+    }
+    if (!(await isLoggedIn(request))) {
+      return Response.json({ error: "Log in to ask the librarian." }, { status: 401 });
     }
     if (tooManyCalls(request.headers.get("x-forwarded-for") || "unknown")) {
       return Response.json({ error: "Too many questions. Wait a minute." }, { status: 429 });

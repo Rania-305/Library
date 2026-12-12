@@ -25,7 +25,8 @@ const ICONS = { want: "○", reading: "◐", finished: "✓", quit: "⊘" };
 
 let shelf = [];          // books the user saved
 let folders = [];        // folder names, A to Z, including empty ones
-let shelfState = "loading"; // then "ready" or "failed"
+let shelfState = "loading"; // then "ready", "failed", or "guest" (logged out)
+let user = null;         // the logged-in user, or null (a guest, or local mode with no login)
 let results = [];        // the page of search results on screen, in best-match order
 let shelfFilter = "all";
 let folderFilter = "";   // a folder name, or "" for all folders
@@ -331,7 +332,11 @@ function saveButton(book) {
   button.dataset.key = book.key; // so updateShelf can find this button again
   button.type = "button";
   button.setAttribute("aria-label", `${saved ? STATUSES[saved.status] + ", edit" : "Save"}: ${book.title}`);
-  button.addEventListener("click", () => openDialog(saved || book));
+  button.addEventListener("click", () => {
+    // Guests log in first. Then the save dialog opens for this book.
+    if (shelfState === "guest") openFrontDesk("Log in to save this book.", book);
+    else openDialog(saved || book);
+  });
   return button;
 }
 
@@ -343,9 +348,18 @@ function emptyMessage(text) {
   return box;
 }
 
-// Shown in place of the books until the shelf has loaded.
-function shelfNotReady() {
+// Shown in place of the books until the shelf has loaded, or to a guest.
+// guestText is what a guest is asked to log in for.
+function shelfNotReady(guestText) {
   if (shelfState === "loading") return make("p", "empty", "Getting your books…");
+  if (shelfState === "guest") {
+    const box = make("div", "empty");
+    const login = make("button", "button", "Log in");
+    login.type = "button";
+    login.addEventListener("click", () => openFrontDesk());
+    box.append(make("p", "", guestText), login);
+    return box;
+  }
   const box = make("div", "empty");
   const retry = make("button", "button", "Try again");
   retry.type = "button";
@@ -372,8 +386,11 @@ $("folder-filter-select").addEventListener("change", () => {
 $("delete-folder-button").addEventListener("click", async () => {
   const name = folderFilter;
   if (!confirm(`Delete the folder "${name}"? Any books in it stay on your shelf.`)) return;
-  const books = shelf.map((b) => (b.folder === name ? { ...b, folder: "" } : b));
-  const deleted = await updateShelf(books, folders.filter((f) => f !== name));
+  const deleted = await updateShelf(
+    () => removeFolder(name),
+    (books) => books.map((b) => (b.folder === name ? { ...b, folder: "" } : b)),
+    folders.filter((f) => f !== name)
+  );
   $("folder-error").textContent = deleted ? "" : "That folder wasn't deleted. Please try again.";
   if (!deleted) return;
   // The button is hidden now, and the menu is too if that was the last folder.
@@ -394,7 +411,7 @@ function renderShelf() {
   $("shelf-filters").hidden = !ready;
   $("folder-filter").hidden = !ready;
   if (!ready) {
-    $("shelf-list").replaceChildren(shelfNotReady());
+    $("shelf-list").replaceChildren(shelfNotReady("Log in to see your shelf."));
     return;
   }
 
@@ -448,7 +465,7 @@ function bookRow(book) {
 
 function renderNext() {
   if (shelfState !== "ready") {
-    $("next-top").replaceChildren(shelfNotReady());
+    $("next-top").replaceChildren(shelfNotReady("Log in to get your next read."));
     $("next-list").replaceChildren();
     return;
   }
@@ -566,7 +583,7 @@ async function createFolder() {
   }
   const newFolders = withBookFolders([...folders, name], shelf);
   try {
-    await saveFolders(newFolders);
+    await addFolder(name);
   } catch (error) {
     console.error(error);
     $("dialog-error").textContent = "That didn't save. Please try again.";
@@ -598,10 +615,13 @@ $("book-form").addEventListener("submit", async (event) => {
     // Keep the original finish date if it was already finished.
     finishedAt: status === "finished" ? editingBook.finishedAt || new Date().toISOString() : null,
   };
-  await updateShelf([book, ...shelf.filter((b) => b.key !== book.key)]);
+  await updateShelf(() => saveBook(book), (books) => [book, ...books.filter((b) => b.key !== book.key)]);
 });
 
-$("remove-button").addEventListener("click", () => updateShelf(shelf.filter((b) => b.key !== editingBook.key)));
+$("remove-button").addEventListener("click", () => {
+  const key = editingBook.key;
+  updateShelf(() => removeBook(key), (books) => books.filter((b) => b.key !== key));
+});
 $("cancel-button").addEventListener("click", () => $("book-dialog").close());
 
 const NOT_LOADED = "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again.";
@@ -613,18 +633,22 @@ async function fillTopics() {
   try {
     // 50 at a time, so the web address doesn't get too long.
     for (let i = 0; i < unchecked.length; i += 50) {
+      const batch = unchecked.slice(i, i + 50);
       const params = new URLSearchParams({
-        q: `key:(${unchecked.slice(i, i + 50).map((b) => b.key).join(" OR ")})`,
+        q: `key:(${batch.map((b) => b.key).join(" OR ")})`,
         fields: "key,subject",
         limit: 50,
       });
       const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: AbortSignal.timeout(20000) });
       if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
       const { docs } = await response.json();
-      const topics = new Map(docs.map((doc) => [doc.key, topicFromTags(doc.subject || [])]));
-      if (!topics.size || shelfState !== "ready") continue;
+      // A book Open Library didn't send back gets no topic, so it isn't asked about again.
+      const topics = new Map(batch.map((b) => [b.key, ""]));
+      for (const doc of docs) if (topics.has(doc.key)) topics.set(doc.key, topicFromTags(doc.subject || []));
+      if (shelfState !== "ready") return; // logged out meanwhile
       await updateShelf(
-        shelf.map((b) => (topics.has(b.key) ? { ...b, topic: topics.get(b.key), tagged: true } : b)),
+        () => saveTopics(topics),
+        (books) => books.map((b) => (topics.has(b.key) ? { ...b, topic: topics.get(b.key), tagged: true } : b)),
         folders,
         true
       );
@@ -634,32 +658,35 @@ async function fillTopics() {
   }
 }
 
-// Saves the books and folders, then redraws every screen. Returns whether it worked.
+// Changes the shelf: saves first, then redraws every screen. Returns whether it worked.
+// save: writes the change, one book at a time (see storage.js).
+// change: turns the books on screen into the new list. It runs after saving, on the latest shelf.
+// newFolders: the folder names afterwards.
 // onlyTopics: just topics changed, so redraw only the stats. That leaves any open dialog and the keyboard focus alone.
-async function updateShelf(newShelf, newFolders = folders, onlyTopics = false) {
+async function updateShelf(save, change, newFolders = folders, onlyTopics = false) {
   if (onlyTopics) {
-    await saveShelf(newShelf);
-    shelf = newShelf;
+    await save();
+    if (shelfState !== "ready") return false; // logged out meanwhile
+    shelf = change(shelf);
     renderStats();
     return true;
   }
   $("dialog-error").textContent = "";
-  // Saving before the shelf has loaded would replace the real one.
+  // Saving before the shelf has loaded could save over books we haven't seen.
   if (shelfState !== "ready") {
     $("dialog-error").textContent = NOT_LOADED;
     return false;
   }
-  newFolders = withBookFolders(newFolders, newShelf);
   try {
-    await saveShelf(newShelf);
-    await saveFolders(newFolders);
+    await save();
   } catch (error) {
     console.error(error);
     $("dialog-error").textContent = "That didn't save. Please try again.";
     return false;
   }
-  shelf = newShelf;
-  folders = newFolders;
+  if (shelfState !== "ready") return false; // logged out while it saved: don't show their book to the next person
+  shelf = change(shelf);
+  folders = withBookFolders(newFolders, shelf);
   $("book-dialog").close(); // puts focus back on the button that opened it
   const inChat = $("chat").contains(document.activeElement);
   renderSearch();
@@ -758,8 +785,133 @@ function playLampsOnce() {
   setTimeout(() => $("view-home").classList.remove("lights-on"), 1400);
 }
 
+// ---------- The front desk: log in, create an account, log out ----------
+
+let bookAfterLogin = null; // the book a guest tried to save; its dialog opens once they log in
+
 for (const button of document.querySelectorAll(".login-button")) {
-  button.addEventListener("click", () => $("login-dialog").showModal());
+  button.addEventListener("click", () => openFrontDesk());
+}
+
+// why: what a guest is logging in for, like "Log in to save this book."
+function openFrontDesk(why = "", book = null) {
+  bookAfterLogin = book;
+  $("login-why").textContent = why;
+  $("login-why").hidden = !why;
+  setLoginMessage("");
+  $("logout-message").textContent = "";
+  // One of three: a note when there's no login here, the log-in form, or log out.
+  $("desk-local").hidden = storageMode !== "local";
+  $("login-form").hidden = storageMode === "local" || Boolean(user);
+  $("desk-account").hidden = !user;
+  if (user) $("account-email").textContent = user.email;
+  $("login-dialog").showModal();
+}
+
+// The labels on the header button and the front desk in the drawn room.
+function renderLoginButtons() {
+  const label = storageMode === "local" ? "Front desk" : user ? "Log out" : "Log in";
+  $("header-login").textContent = label;
+  $("header-login").hidden = storageMode === "local"; // no login here, so nothing to log in to
+  document.querySelector(".front-desk .plate").textContent = label;
+}
+
+function setLoginMessage(text, isError = false) {
+  $("login-message").textContent = text;
+  $("login-message").classList.toggle("error", isError);
+}
+
+// Turns a failed log-in or sign-up into words for the reader.
+function loginProblem(error, how) {
+  const known = {
+    email_not_confirmed: "Confirm your email first: open the link we sent you, then log in.",
+    user_already_exists: "There's already an account with that email. Log in instead.",
+    weak_password: "Choose a longer password: at least 6 characters.",
+    over_email_send_rate_limit: "We've sent too many emails. Wait a few minutes, then try again.",
+    over_request_rate_limit: "Too many tries. Wait a few minutes, then try again.",
+  };
+  if (known[error.code]) return known[error.code];
+  // Supabase sends a status like 400 when it answered; none means it couldn't be reached.
+  if (!error.status) return "We couldn't reach the front desk. Check your connection and try again.";
+  return how === "login" ? "That didn't work. Check your details and try again." : "We couldn't create your account. Please try again.";
+}
+
+let entering = false; // a log-in or sign-up is on its way
+
+async function enter(how) {
+  if (entering) return;
+  entering = true;
+  setLoginMessage(how === "login" ? "Logging in…" : "Creating your account…");
+  const email = $("login-email").value.trim();
+  const password = $("login-password").value;
+  try {
+    await connectStorage();
+    if (how === "signup" && !(await signUp(email, password))) {
+      setLoginMessage("Check your email for a link to confirm your account. Then come back and log in.");
+      return;
+    }
+    if (how === "login") await logIn(email, password);
+  } catch (error) {
+    console.error(error);
+    setLoginMessage(loginProblem(error, how), true);
+    return;
+  } finally {
+    entering = false;
+  }
+
+  $("login-password").value = "";
+  $("login-dialog").close();
+  await setUser(await currentUser());
+  // Pick up where they were: save the book they chose, or stay on this page.
+  const book = bookAfterLogin;
+  bookAfterLogin = null;
+  if (book && shelfState === "ready") openDialog(shelf.find((b) => b.key === book.key) || book);
+  else if (!document.activeElement || document.activeElement === document.body) {
+    // The button that opened the desk was redrawn: focus the front desk, or the page's heading.
+    const home = Walk.isWalking() ? ".walk-links .login-button" : ".stage .login-button";
+    document.querySelector(currentView === "home" ? home : `#view-${currentView} h1`).focus();
+  }
+}
+
+$("login-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  enter("login");
+});
+
+$("signup-button").addEventListener("click", () => {
+  if ($("login-form").reportValidity()) enter("signup"); // checks the email and password first
+});
+
+$("logout-button").addEventListener("click", async () => {
+  try {
+    await logOut();
+  } catch (error) {
+    console.error(error);
+    $("logout-message").textContent = "That didn't work. Please try again.";
+    return;
+  }
+  $("login-dialog").close();
+  await setUser(null);
+});
+
+for (const id of ["login-cancel", "logout-cancel"]) {
+  $(id).addEventListener("click", () => $("login-dialog").close());
+}
+
+let shelfLoad = null; // the latest openShelf(), so callers can wait for it
+
+// Runs when someone logs in or out, here or in another tab.
+function setUser(newUser) {
+  // Supabase repeats itself (for example when it renews the login), so skip the same person.
+  if ((newUser?.id ?? null) === (user?.id ?? null)) return shelfLoad;
+  user = newUser;
+  if (!user) {
+    // Logging out takes their books, and answers based on them, off the screen.
+    $("book-dialog").close();
+    forgetLibrarian();
+  }
+  shelfLoad = openShelf();
+  return shelfLoad;
 }
 
 // ---------- Switching screens ----------
@@ -802,19 +954,43 @@ window.addEventListener("hashchange", () => {
 
 // ---------- Start ----------
 
-// Loads the saved books. Also runs when someone presses "Try again".
+let listening = false; // watching for log-ins and log-outs
+
+let loads = 0; // counts openShelf() calls, so an older one that finishes late is ignored
+
+// Loads the saved books, or shows a guest an empty shelf. Also runs when someone presses "Try again".
 async function openShelf() {
+  const thisLoad = ++loads;
   shelfState = "loading";
+  shelf = [];
+  folders = [];
   renderShelf();
   renderNext();
+  let books = [];
+  let names = [];
+  let state = "ready";
   try {
-    shelf = await loadShelf();
-    folders = withBookFolders(await loadFolders(), shelf);
-    shelfState = "ready";
+    if ((await connectStorage()) === "cloud" && !listening) {
+      listening = true;
+      user = await currentUser(); // still logged in from last time?
+      onUserChange(setUser);
+    }
+    if (storageMode === "cloud" && !user) {
+      state = "guest";
+    } else {
+      await copyBrowserShelf(); // only the first time this account logs in here
+      books = await loadShelf();
+      names = withBookFolders(await loadFolders(), books);
+    }
   } catch (error) {
     console.error(error);
-    shelfState = "failed";
+    state = "failed";
   }
+  if (thisLoad !== loads) return; // someone logged in or out meanwhile, and a newer load took over
+  shelf = books;
+  folders = names;
+  shelfState = state;
+  renderLoginButtons();
   renderSearch();
   renderShelf();
   renderBookcase();
@@ -825,7 +1001,8 @@ async function openShelf() {
 async function start() {
   showView(); // the room appears right away, without waiting for the shelf
   renderTopicButtons();
-  await openShelf();
+  shelfLoad = openShelf();
+  await shelfLoad;
   $("search-input").value = TOPICS[0].name;
   search(TOPICS[0].name);
 }

@@ -137,7 +137,7 @@ const Walk = (() => {
 
   function ringBell() {
     stop();
-    document.getElementById("login-dialog").showModal();
+    openFrontDesk(); // in app.js
   }
 
   // ---------- Walking ----------

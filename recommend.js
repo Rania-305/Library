@@ -205,15 +205,17 @@ async function askLibrarian(task, question, shelf, earlier = []) {
 }
 
 async function sendPrompt(prompt, task = "why", question = "") {
+  const token = await accessToken(); // api/ask.js only answers people who are logged in
   const response = await fetch("/api/ask", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify({ task, prompt, question }),
     signal: AbortSignal.timeout(45000), // give up after 45 seconds
   });
   if (!response.ok) {
     const error = new Error(`/api/ask answered ${response.status}`);
     error.busy = response.status === 429; // asked too often
+    error.loggedOut = response.status === 401;
     throw error;
   }
   const data = await response.json();

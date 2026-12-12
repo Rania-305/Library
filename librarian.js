@@ -5,6 +5,13 @@ const MAX_WORDS = 100;    // api/ask.js checks this too
 const MAX_BOOKS = 5;      // the most books shown per answer
 const NO_LIBRARIAN = "We couldn't reach the librarian. Please try again.";
 const TOO_BUSY = "The librarian is busy. Wait a minute, then try again.";
+const LOG_IN_FIRST = "Log in at the front desk to ask the librarian.";
+
+// The message for a failed question.
+function librarianProblem(error) {
+  if (error.loggedOut) return LOG_IN_FIRST;
+  return error.busy ? TOO_BUSY : NO_LIBRARIAN;
+}
 
 function countWords(text) {
   return text.trim().split(/\s+/).filter(Boolean).length;
@@ -87,6 +94,18 @@ function refreshLibrarian() {
   }
 }
 
+// Clears the librarian's answers and the chat, on logging out. Called by setUser in app.js.
+function forgetLibrarian() {
+  $("librarian-picks").replaceChildren();
+  $("librarian-status").textContent = "";
+  $("librarian-input").value = "";
+  chatSoFar.length = 0;
+  $("chat-log").replaceChildren(...[...$("chat-log").children].slice(0, 2)); // keep the greeting and the AI note
+  $("chat-input").value = "";
+  $("chat-error").textContent = "";
+  updateWordCount();
+}
+
 // ---------- The box on Read Next ----------
 
 $("librarian-form").addEventListener("submit", async (event) => {
@@ -97,6 +116,7 @@ $("librarian-form").addEventListener("submit", async (event) => {
   const question = $("librarian-input").value.trim();
 
   if (shelfState === "loading") { status.textContent = "Getting your books…"; return; }
+  if (shelfState === "guest") { status.textContent = LOG_IN_FIRST; return; }
   if (!question && !shelf.length) {
     status.textContent = "Say what you'd like to read, or save a few books first.";
     $("librarian-input").focus();
@@ -119,7 +139,7 @@ $("librarian-form").addEventListener("submit", async (event) => {
     }
   } catch (error) {
     console.error(error);
-    status.textContent = error.busy ? TOO_BUSY : NO_LIBRARIAN;
+    status.textContent = librarianProblem(error);
   }
   button.removeAttribute("aria-disabled");
 });
@@ -174,6 +194,10 @@ $("chat-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const question = $("chat-input").value.trim();
   if (!question || chatWaiting) return;
+  if (shelfState === "guest") {
+    $("chat-error").textContent = LOG_IN_FIRST; // their question stays in the box
+    return;
+  }
   if (countWords(question) > MAX_WORDS) {
     $("chat-error").textContent = `Please keep it to ${MAX_WORDS} words.`;
     return;
@@ -205,7 +229,7 @@ $("chat-form").addEventListener("submit", async (event) => {
     // Give the question back, unless they've started another.
     if (!$("chat-input").value) $("chat-input").value = question;
     updateWordCount();
-    $("chat-error").textContent = error.busy ? TOO_BUSY : NO_LIBRARIAN;
+    $("chat-error").textContent = librarianProblem(error);
   }
   chatWaiting = false;
 });

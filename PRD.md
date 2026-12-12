@@ -37,24 +37,25 @@ A full-screen 3D library at `#home`, the default page. You walk around it and go
 | Log in / log out dialog (no route) | Front desk | Front desk |
 
 - Links to all four are always on screen in 3D, so walking is never required.
-- Opening the site with no route, or an unknown one, shows `#home`. (Today it shows `#search`.)
+- Opening the site with no route, or an unknown one, shows `#home`.
 - All four work, in both rooms, by mouse, touch and keyboard.
 - Every other page has a way back to `#home`, and the browser Back button works.
 
-### 2. Log in and own shelf: new, built last
+### 2. Log in and own shelf: built
 
-**Not required for the first tester version.** Until login exists, anyone can save books and use every page. Their shelf stays in their own browser, and no page asks them to log in. The front desk opens a short note saying so. **(Assumption)**
+The front desk (in both rooms, the 3D bar and the header) opens the log-in dialog.
 
-Once login is built:
-
-- People sign up and log in with an email and password.
+- People sign up and log in with an email and password. Supabase sends a link to confirm the email first.
 - Guests can look around and search. Pressing Save asks them to log in.
-- After login, the book they were saving opens again. **(Assumption)**
-- Guests who open My Shelf or Read Next see a log-in prompt. **(Assumption)**
+- After login, the book they were saving opens again.
+- Guests who open My Shelf or Read Next see a log-in prompt.
+- Guests can't use the librarian box or the chat corner; both ask them to log in.
 - Logging in on a second device shows the same shelf.
-- Logging out removes that person's books from the screen.
+- Logging out (on this device only) removes that person's books, the librarian's answers and the chat from the screen.
+- The first account to log in on a browser gets a copy of any books saved there before login existed, if that account has none yet. The browser keeps its copy.
+- Opened from a file, with no Supabase settings, the site works as before login: no login, and the shelf stays in that browser. The front desk says so.
 
-### 3. Search: built, needs restyling
+### 3. Search: built
 
 - Typing at least 3 letters searches after a half-second pause; Enter searches right away.
 - Results show cover, title, author, year, edition count and the total found.
@@ -65,13 +66,13 @@ Once login is built:
 - Books first published before 1970 are hidden by default, the same cutoff Read Next uses. A "Show books before 1970" checkbox brings them back by searching again. Books with no known year always appear.
 - Sort by best match, newest, oldest or most editions. Sorting only reorders the page on screen.
 
-### 4. Save a book: built, needs restyling (database comes with login)
+### 4. Save a book: built
 
 - Choose *Want to read*, *Reading*, *Finished* or *Quit*, an optional folder (existing or new), and an optional one-line reason (140 characters).
 - A saved book shows its status in search results. It can be edited or removed.
 - Changes are still there after a reload and, once login is built, after logging in again.
 
-### 5. My Shelf and stats: built, needs restyling
+### 5. My Shelf and stats: built
 
 - Filter books by status, with a count for each, and by folder. Folders and reasons appear under books.
 - Stats show books finished this month, most-read topic, and quit vs. finished percentages.
@@ -81,7 +82,7 @@ Once login is built:
 - Shows one top pick and up to nine more, ranked as described below.
 - The top pick shows the rule-based reason immediately, then swaps in DeepSeek's explanation when it arrives.
 - DeepSeek explains the top pick; it never changes this ranking. It can suggest other books through the librarian (features 7 and 8).
-- The explanation is requested only when someone is on `#next` with at least one saved book, and the pick or their shelf has changed. **(Assumption)** `renderNext()` also runs after every save, on any page, so it checks the route before asking.
+- The explanation is requested only when someone is on `#next`, has at least one book that isn't *Want to read* (otherwise there's no history to explain from, and the rule-based reason stays), and the pick or their shelf has changed. `renderNext()` also runs after every save, on any page, so it checks the route before asking.
 
 ### 7. Ask the librarian: built
 
@@ -121,15 +122,15 @@ Each saved book has:
 - **From Open Library:** `key`, `title`, `authors`, `year`, `coverId`, `editions`
 - **From the user:** `status` (`want`, `reading`, `finished` or `quit`), `folder` (one per book, or none), `reason`
 - **Set by the app:** `topic`, from the book's Open Library subject tags, if any fit; `tagged`, whether those tags have been checked; `finishedAt`, the date it was first marked Finished; cleared if the status changes
-- **New for the database:** `user_id`, the owner. One row per user per book.
+- **In the database:** `user_id`, the owner, and `saved_at`, so the shelf shows the newest first. One row per user per book, in the `books` table. Folder names are in a `folders` table, so a folder can exist with no books.
 
-**Rule: each user can read and write only their own rows.** Enforce this with Supabase row level security, not just by hiding things on the page. Test it with two accounts.
+**Rule: each user can read and write only their own rows.** Enforced with Supabase row level security, not just by hiding things on the page. The rules are in `supabase/schema.sql`. Test it with two accounts.
 
-**Technical setup:** plain HTML, CSS and JavaScript, hosted on Vercel. The Vercel function `api/ask.js` calls DeepSeek through OpenRouter. Its key lives only in Vercel's environment variables, never in browser code or Git. Supabase handles login and the database when that step is built.
+**Technical setup:** plain HTML, CSS and JavaScript, hosted on Vercel. The Vercel function `api/ask.js` calls DeepSeek through OpenRouter. Its key lives only in Vercel's environment variables, never in browser code or Git. Supabase handles login and the database. `api/config.js` gives the page the Supabase project URL and public (anon) key from Vercel's settings; it refuses to send a key that skips row level security.
 
-**Known risk:** anyone who finds `/api/ask` can use up the key. It allows each visitor 15 calls a minute, but Vercel may run several copies that count separately, so before sharing the site, also add a rate limit in Vercel's Firewall settings. Once login exists, also require it.
+**Known risk:** anyone who finds `/api/ask` could use up the key. It now answers only logged-in users, and allows each visitor 15 calls a minute, but anyone can make an account, and Vercel may run several copies that count separately. Before sharing the site, also add a rate limit in Vercel's Firewall settings.
 
-**Save one book at a time.** The comment in `storage.js` says only its two functions need to change, but `saveShelf` replaces the whole shelf. In a database, that could erase books after a failed load or when two devices are open. Add, update or remove single rows instead, which also means changing `updateShelf` in `app.js`.
+**Save one book at a time.** `storage.js` adds, changes or removes single rows, never the whole shelf, so a failed load or a second open device can't erase books.
 
 ## When things fail
 
@@ -139,9 +140,10 @@ Each saved book has:
 | DeepSeek is down or slow (top pick) | The rule-based reason stays; no error | Built |
 | DeepSeek is down or slow (librarian, chat) | A message to try again; their question is kept | Built |
 | Someone asks too often | "The librarian is busy. Wait a minute, then try again." | Built |
-| A save fails | "That didn't save"; the dialog stays open with their text | Built as a browser alert; restyle |
-| The shelf won't load | An error with a retry, never an "empty shelf" message | New |
-| Login fails | A clear message and another try; guest browsing still works | New |
+| A save fails | "That didn't save"; the dialog stays open with their text | Built |
+| The shelf won't load | An error with a retry, never an "empty shelf" message | Built |
+| Login fails | A clear message and another try; guest browsing still works | Built |
+| A guest asks the librarian | "Log in at the front desk to ask the librarian."; their question is kept | Built |
 
 ## Not in v1
 
@@ -161,7 +163,7 @@ Each saved book has:
 
 ## Open questions for the owner
 
-1. **Books already in localStorage:** copy them to the account at first login, or start fresh? Until decided, don't delete them. **(Assumption)** *Needed before step 5.*
+1. ~~**Books already in localStorage:** copy them to the account at first login, or start fresh?~~ **Decided:** copy them to the first account that logs in on that browser, and keep the browser's copy.
 2. **What goes to DeepSeek:** people's reasons would go to another company. The librarian box and chat now tell people this. Is that okay? The site sends only their questions, book titles, authors, statuses and reasons, never names or emails. **(Assumption)** *Needed before step 3.*
 3. **Deadline:** due soon; exact date not given.
 4. **Old books:** marking any book Finished dates it today, so logging past reads inflates "finished this month". Leave it, or ask for a date?

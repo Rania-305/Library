@@ -231,7 +231,7 @@
       <a href="#shelf">My Shelf</a>
       <a href="#next">Read Next</a>
     </nav>
-    <button class="login-button" type="button" aria-haspopup="dialog">Log in</button>
+    <button id="header-login" class="login-button" type="button" aria-haspopup="dialog">Log in</button>
   </header>
 
   <main>
@@ -367,19 +367,52 @@
     </form>
   </dialog>
 
-  <!-- FRONT DESK. TODO (login): the real log-in form goes here. -->
+  <!-- FRONT DESK: log in, create an account, or log out. app.js shows one of the three parts. -->
   <dialog id="login-dialog" aria-labelledby="login-title">
     <h2 id="login-title">Front desk</h2>
-    <p>Logging in isn't ready yet. For now, your books are saved in this browser.</p>
-    <form method="dialog" class="dialog-buttons">
-      <span class="spacer"></span>
-      <button class="button">Close</button>
+
+    <!-- Opened from a file or localhost: there's no login here -->
+    <div id="desk-local" hidden>
+      <p>Logging in only works on the live site. Here, your books are saved in this browser.</p>
+      <form method="dialog" class="dialog-buttons">
+        <span class="spacer"></span>
+        <button class="button">Close</button>
+      </form>
+    </div>
+
+    <!-- A guest -->
+    <form id="login-form" hidden>
+      <p id="login-why" class="login-why" hidden></p>
+      <label for="login-email">Email</label>
+      <input id="login-email" type="email" autocomplete="username" required>
+      <label for="login-password">Password <span class="muted">(at least 6 characters)</span></label>
+      <input id="login-password" type="password" autocomplete="current-password" minlength="6" required>
+      <p id="login-message" role="status"></p>
+      <div class="dialog-buttons">
+        <button id="signup-button" class="button quiet" type="button">Create account</button>
+        <span class="spacer"></span>
+        <button id="login-cancel" class="button quiet" type="button">Cancel</button>
+        <button class="button" type="submit">Log in</button>
+      </div>
     </form>
+
+    <!-- Logged in -->
+    <div id="desk-account" hidden>
+      <p>You're logged in as <strong id="account-email"></strong>.</p>
+      <p>Log out of the library?</p>
+      <p id="logout-message" class="error" role="alert"></p>
+      <div class="dialog-buttons">
+        <span class="spacer"></span>
+        <button id="logout-cancel" class="button quiet" type="button">Cancel</button>
+        <button id="logout-button" class="button" type="button">Log out</button>
+      </div>
+    </div>
   </dialog>
 
   <!-- The light you walk into when you go through a door -->
   <div id="walk-flash" aria-hidden="true"></div>
 
+  <script src="vendor/supabase.min.js"></script><!-- login and database, used by storage.js -->
   <script src="storage.js"></script>
   <script src="recommend.js"></script>
   <script src="hall.js"></script>
