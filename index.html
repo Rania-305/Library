@@ -340,7 +340,7 @@
       <p id="dialog-author" class="muted"></p>
 
       <fieldset>
-        <legend>Status</legend>
+        <legend>Where are you with it?</legend>
         <div id="status-options" class="status-options"></div>
       </fieldset>
 
@@ -352,8 +352,9 @@
         <button id="create-folder-button" class="button quiet" type="button">Create</button>
       </div>
 
-      <label for="reason-input">Why? <span class="muted">One line</span></label>
-      <input id="reason-input" type="text" maxlength="140" placeholder="Loved the storytelling">
+      <label for="reason-input">Why? <span class="muted">(optional)</span></label>
+      <p id="reason-hint" class="muted">One line for future you. The librarian also uses it to pick your next read.</p>
+      <input id="reason-input" type="text" maxlength="140" placeholder="Loved the storytelling" aria-describedby="reason-hint">
 
       <p id="dialog-error" class="error" role="alert"></p>
 

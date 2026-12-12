@@ -26,3 +26,17 @@ How each was checked:
 | Read Next "why" | Pass | "Since you loved the storytelling in Outliers but found Sapiens too slow, The Tipping Point may suit you for its similarly engaging narrative style…" One sentence, only real shelf books, no markdown. |
 
 **Not checked:** the Empty, In use, Loading and Error states weren't seen in a browser, only traced in the code, and the layout of a long chat answer on a phone wasn't looked at.
+
+## User test
+
+**Tester:** my brother Nabeel, on the live site. I watched without helping.
+
+What happened:
+
+- **Saving a book:** he wasn't sure which status to pick, what the "Why?" box was for, or whether he had to fill it in.
+- **Getting back:** he used the browser's Back button every time. It worked, but he never noticed the "← Back to the library" link. In the header it looked like plain text.
+
+What I changed, in commit LINK-AFTER-COMMIT:
+
+- **Save dialog:** "Status" is now "Where are you with it?". "Why? One line" is now "Why? (optional)", with a hint underneath: "One line for future you. The librarian also uses it to pick your next read."
+- **Back link:** now outlined in brass and bold, like a button, so it stands out from the page links.
