@@ -112,7 +112,7 @@ The rules are in `recommend.js`. Candidates are the books saved as *Want to read
 
 Books first published before 1970 rank below all others, whatever their score; books with no known year don't count as old. Within each group, the highest score wins. Ties go to the book with more editions. Topics don't affect the ranking or the explanation. Reasons people type don't affect the score; only DeepSeek uses them.
 
-**Known limit:** a book only has a topic if it was found by a search that matched a topic button, such as "Startups". The book keeps that topic when saved. Other books don't count toward the "most-read topic" stat.
+**Most-read topic:** the most common topic among *Reading* and *Finished* books. Each saved book gets one topic from its Open Library subject tags, however it was found; the rules are in `recommend.js`. **Known limit:** books with missing or unusual tags get no topic and don't count.
 
 ## Data and privacy
 
@@ -120,7 +120,7 @@ Each saved book has:
 
 - **From Open Library:** `key`, `title`, `authors`, `year`, `coverId`, `editions`
 - **From the user:** `status` (`want`, `reading`, `finished` or `quit`), `folder` (one per book, or none), `reason`
-- **Set by the app:** `topic`, from the topic search that found the book, if any; `finishedAt`, the date it was first marked Finished; cleared if the status changes
+- **Set by the app:** `topic`, from the book's Open Library subject tags, if any fit; `tagged`, whether those tags have been checked; `finishedAt`, the date it was first marked Finished; cleared if the status changes
 - **New for the database:** `user_id`, the owner. One row per user per book.
 
 **Rule: each user can read and write only their own rows.** Enforce this with Supabase row level security, not just by hiding things on the page. Test it with two accounts.

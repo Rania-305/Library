@@ -5,7 +5,7 @@
 //
 // A saved book looks like:
 // { key, title, authors, year, coverId, editions,   <- from Open Library
-//   topic,                                          <- from the search that found it, if any
+//   topic, tagged,                                  <- topic from Open Library's tags, or ""; tagged is true once checked
 //   status, folder, reason, finishedAt }            <- from the user
 
 const SHELF_KEY = "library-shelf";

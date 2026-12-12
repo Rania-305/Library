@@ -82,6 +82,42 @@ function rankBooks(shelf) {
     .sort((a, b) => isOld(a.book) - isOld(b.book) || b.score - a.score || b.book.editions - a.book.editions);
 }
 
+// Turns Open Library's subject tags into one topic. Each tag that fits a topic's pattern is
+// a vote for it, and the most votes wins. Ties go to the topic listed first.
+const TAG_TOPICS = [
+  ["Startups", /entrepreneur|\bstart-?ups?\b|new business enterprises|venture capital/i],
+  ["Biography", /biograph|\bmemoirs?\b/i],
+  ["Psychology", /psycholog|\bcognition\b|thought and thinking|\bhabits?\b|self-actualization|mental health/i],
+  ["Business", /\bbusiness|\bmanagement\b|\bmarketing\b|\bleadership\b|\beconomics\b|\bfinance\b|\binvest(ing|ments?)\b|\bcorporations\b/i],
+  ["History", /\bhistory\b|\bcivilization\b|world war/i],
+  ["Science", /\bscience\b|\bphysics\b|\bbiology\b|\bastronomy\b|\bevolution\b|\bmathematics\b/i],
+  ["Technology", /\btechnology\b|\bcomputers?\b|artificial intelligence|\bengineering\b/i],
+  ["Philosophy", /philosoph|\bethics\b|\bstoic/i],
+  ["Politics", /\bpolitic|\bgovernment\b|international relations/i],
+  ["Religion", /\breligio|\bspiritual|christian|\bislam|buddhis|judaism/i],
+  ["Poetry", /\bpoe(try|ms?)\b/i],
+];
+const FICTION_TOPICS = [
+  ["Science fiction", /science[- ]fiction|dystopia/i],
+  ["Fantasy", /\bfantasy\b/i],
+  ["Mystery", /\bmystery\b|detective|thriller|suspense/i],
+  ["Romance", /\bromance\b|love stories/i],
+];
+
+function topicFromTags(tags) {
+  // Skip bestseller-list tags like "nyt:hardcover_business_books=2012-02-25".
+  const useful = tags.filter((tag) => !/^(nyt|award):/i.test(tag));
+  const fiction = useful.some((tag) => /^fiction\b/i.test(tag)) && !useful.some((tag) => /^non-?fiction/i.test(tag));
+
+  let best = fiction ? "Fiction" : "";
+  let bestVotes = 0;
+  for (const [topic, pattern] of fiction ? FICTION_TOPICS : TAG_TOPICS) {
+    const votes = useful.filter((tag) => pattern.test(tag)).length;
+    if (votes > bestVotes) [best, bestVotes] = [topic, votes];
+  }
+  return best;
+}
+
 function getStats(shelf) {
   const now = new Date();
   const finished = shelf.filter((b) => b.status === "finished");

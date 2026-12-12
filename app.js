@@ -140,7 +140,6 @@ async function loadMore(catalog, signal) {
       year: doc.first_publish_year || null,
       coverId: doc.cover_i || null,
       editions: doc.edition_count || 0,
-      topic: catalog.topic ? catalog.topic.name : "",
     });
   }
 }
@@ -381,6 +380,14 @@ $("delete-folder-button").addEventListener("click", async () => {
   (folders.length ? $("folder-filter-select") : document.querySelector("#view-shelf h1")).focus();
 });
 
+function renderStats() {
+  const stats = getStats(shelf);
+  $("stat-month").textContent = stats.finishedThisMonth;
+  $("stat-topic").textContent = stats.topTopic || "None yet";
+  $("stat-quit").textContent =
+    stats.quitPercent === null ? "None yet" : `${stats.quitPercent}% quit, ${100 - stats.quitPercent}% finished`;
+}
+
 function renderShelf() {
   const ready = shelfState === "ready";
   document.querySelector(".stats").hidden = !ready;
@@ -391,11 +398,7 @@ function renderShelf() {
     return;
   }
 
-  const stats = getStats(shelf);
-  $("stat-month").textContent = stats.finishedThisMonth;
-  $("stat-topic").textContent = stats.topTopic || "None yet";
-  $("stat-quit").textContent =
-    stats.quitPercent === null ? "None yet" : `${stats.quitPercent}% quit, ${100 - stats.quitPercent}% finished`;
+  renderStats();
 
   if (!folders.includes(folderFilter)) folderFilter = ""; // it was deleted
   $("folder-filter").hidden = !folders.length;
@@ -603,8 +606,43 @@ $("cancel-button").addEventListener("click", () => $("book-dialog").close());
 
 const NOT_LOADED = "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again.";
 
+// Looks up the topic of any saved book that hasn't been checked yet, however it was found.
+// If it fails, it tries again after the next save or reload.
+async function fillTopics() {
+  const unchecked = shelf.filter((b) => !b.tagged);
+  try {
+    // 50 at a time, so the web address doesn't get too long.
+    for (let i = 0; i < unchecked.length; i += 50) {
+      const params = new URLSearchParams({
+        q: `key:(${unchecked.slice(i, i + 50).map((b) => b.key).join(" OR ")})`,
+        fields: "key,subject",
+        limit: 50,
+      });
+      const response = await fetch(`https://openlibrary.org/search.json?${params}`, { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new Error(`Open Library answered ${response.status}`);
+      const { docs } = await response.json();
+      const topics = new Map(docs.map((doc) => [doc.key, topicFromTags(doc.subject || [])]));
+      if (!topics.size || shelfState !== "ready") continue;
+      await updateShelf(
+        shelf.map((b) => (topics.has(b.key) ? { ...b, topic: topics.get(b.key), tagged: true } : b)),
+        folders,
+        true
+      );
+    }
+  } catch (error) {
+    console.error(error);
+  }
+}
+
 // Saves the books and folders, then redraws every screen. Returns whether it worked.
-async function updateShelf(newShelf, newFolders = folders) {
+// onlyTopics: just topics changed, so redraw only the stats. That leaves any open dialog and the keyboard focus alone.
+async function updateShelf(newShelf, newFolders = folders, onlyTopics = false) {
+  if (onlyTopics) {
+    await saveShelf(newShelf);
+    shelf = newShelf;
+    renderStats();
+    return true;
+  }
   $("dialog-error").textContent = "";
   // Saving before the shelf has loaded would replace the real one.
   if (shelfState !== "ready") {
@@ -634,6 +672,7 @@ async function updateShelf(newShelf, newFolders = folders) {
   const view = inChat ? $("chat") : $(`view-${currentView}`);
   const button = [...view.querySelectorAll("[data-key]")].find((b) => b.dataset.key === editingBook?.key);
   (button || view.querySelector("h1, h2")).focus();
+  fillTopics(); // no await: the save is done, and the topic can arrive later
   return true;
 }
 
@@ -780,6 +819,7 @@ async function openShelf() {
   renderShelf();
   renderBookcase();
   renderNext();
+  if (shelfState === "ready") fillTopics();
 }
 
 async function start() {

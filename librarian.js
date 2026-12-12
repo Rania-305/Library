@@ -54,7 +54,6 @@ async function findBooks(suggestions) {
         year: doc.first_publish_year || null,
         coverId: doc.cover_i || null,
         editions: doc.edition_count || 0,
-        topic: "",
       },
     });
   }

@@ -46,7 +46,7 @@ If they conflict, follow the owner's latest message, then AGENTS.md, then PRD.md
 - `walk.js`: moves you around it, and falls back to the drawn room in `index.html`.
 - `librarian.js`: the "Ask the librarian" box on Read Next and the chat corner. Checks suggested books against Open Library.
 - `style.css`: all styling. Colors and fonts are variables in `:root`.
-- `api/ask.js`: the Vercel function that sends a prompt to DeepSeek. Its key comes from Vercel's `OPENROUTER_API_KEY` setting.
+- `api/ask.js`: the Vercel function that sends a prompt to DeepSeek. Its key comes from Vercel's `Open_router` setting.
 
 ## Keep these patterns
 
