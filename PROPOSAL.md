@@ -53,84 +53,18 @@ It also works out a few simple **shelf stats**: books finished this month, your 
 
 ## States and their tests
 
-Run every test on the live link, https://library-jade-omega.vercel.app/, in a private window, so the shelf starts empty and my real shelf is safe. Some error tests use the browser's developer tools (F12).
-
-### Empty
+One test per state. Run them on the live link, https://library-jade-omega.vercel.app/, in a private window, so the shelf starts empty and my real shelf is safe.
 
 | State | Test: what I do | What I should see |
 |---|---|---|
-| First visit | Open the live link | The 3D library hall with three signed doors, and a bar at the bottom linking to Search, My Shelf, Read Next and Front desk. The bookcase has no saved spines. |
-| Empty shelf | Open My Shelf | Stats show 0, "None yet", "None yet". Below: "Your shelf is empty. Find a book and save it to start." and a **Find a book** button |
-| Empty Read Next | Open Read Next | "Save a few books and we'll pick your next read." and a **Find a book** button |
-| Nothing to rank | Save one book as *Finished* only, open Read Next | "Save a book as “Want to read” and we'll pick your next read." |
-| Empty search | On Search, clear the box and press Enter | "Type something or pick a topic." and no results |
+| Empty | Open My Shelf | Stats show 0, "None yet", "None yet". Below: "Your shelf is empty. Find a book and save it to start." and a **Find a book** button |
+| In use | Save two books by the same author: one *Finished*, one *Want to read*. Save a third book by another author as *Want to read*. Open Read Next | The same-author book is the top pick, with "You finished "…" by the same author." |
+| Invalid input | In the chat, paste a 101-word question and press **Send** | The counter turns red: "101 of 100 words". "Please keep it to 100 words." appears and nothing is sent |
+| Loading | Ask the librarian anything | "Asking the librarian…" under the box until it answers; clicking again does nothing meanwhile |
+| Long answer | Ask the chat "Give me a detailed list of 30 business books with a paragraph on each" | A short reply and at most five books. The chat box scrolls; nothing spills off the screen |
+| Error | Developer tools (F12) > Network > set to **Offline**, then search "habits" | "We couldn't reach the catalog. Check your connection and search again." The rest of the site still works |
 
-### In use
-
-| State | Test: what I do | What I should see |
-|---|---|---|
-| Walk in | In the hall, walk with WASD or the arrow keys to the Search door | The door swings open, the screen fades to cream, and the Search page opens |
-| Drawn room | Click **Show drawing instead** | A drawn room with a card catalog, bookcase, reading desk and front desk; clicking the card catalog opens Search |
-| Search | Type "atomic habits" and wait | "Looking through the catalog…", then covers with title, author, year and edition count, and "N books found" |
-| Topic | Click **Startups** | The button turns solid green and the results are business and startup books, not novels |
-| Pages | Search "history", click **Next →** | "Page 2" and a new set of books; **← Previous** appears |
-| Save | Click **Save** on a book, choose *Want to read*, type a reason, click **Save** | The dialog closes and the button now says "○ Want to read" |
-| Shelf | Open My Shelf | The book, its reason in quotes, and "Want to read 1" on the status pill |
-| Reload | Reload the page, open My Shelf | The book and its reason are still there |
-| Folder | Edit the book, choose "New folder…", type "Business", click **Create**, then **Save** | "Folder: Business" under the book, and a Folder menu above the list |
-| Ranking | Save two books by the same author: one *Finished*, one *Want to read*. Save a third book by another author as *Want to read*. Open Read Next | The same-author book is the top pick, with "You finished "…" by the same author." Then "Asking the librarian…" until a one or two sentence explanation that says "you" replaces it |
-| Stats | Mark a book *Finished*, open My Shelf | "Finished this month" goes up by 1; "Most-read topic" shows a topic such as Psychology |
-| Bookcase | Go back to the library | One spine per saved book on the bookcase, and the sign shows the count |
-| Back | From any page, click **← Back to the library**, then use the browser Back button | The hall comes back, then the page I left |
-| Phone | Open the live link on my phone (or a 375px-wide window) | Everything readable and tappable, with no sideways scrolling |
-
-### Invalid input
-
-| State | Test: what I do | What I should see |
-|---|---|---|
-| Too short to search | Type "ab" and wait | No search is sent; the results don't change |
-| Reason too long | Paste more than 140 characters into the reason box | The box stops at 140 characters |
-| Folder with no name | In the dialog, choose "New folder…", leave the name blank, click **Create** | "Type a name for the folder." and the name box is focused |
-| Librarian with nothing to go on | With an empty shelf, click **Ask the librarian** with the box blank | "Say what you'd like to read, or save a few books first." Nothing is sent |
-| Chat question too long | In the chat, paste 101 words | The counter turns red: "101 of 100 words". Pressing Send shows "Please keep it to 100 words." and nothing is sent |
-| Off-topic chat | Ask the chat "What's the weather tomorrow?" | A kind reply saying it only helps with books, and no book suggestions |
-
-### Loading
-
-| State | Test: what I do | What I should see |
-|---|---|---|
-| Search loading | Search "philosophy" | "Looking through the catalog…" until results appear |
-| Shelf loading | Reload while on My Shelf | "Getting your books…" (very brief) before the shelf |
-| Pick explanation loading | Open Read Next with a ranked book and some history | The rule-based reason, with "Asking the librarian…" below it until the explanation replaces it |
-| Librarian loading | Ask the librarian anything | "Asking the librarian…" under the box; clicking again does nothing until it answers |
-| Chat loading | Send a chat question | My message, then "Asking the librarian…" until the reply |
-
-### Long answer
-
-| State | Test: what I do | What I should see |
-|---|---|---|
-| Long chat request | Ask the chat "Give me a detailed list of 30 business books with a paragraph on each" | A short reply (about 60 words at most) and at most five book rows. The chat box scrolls; nothing spills off the screen, on a laptop or a phone |
-| Many librarian picks | Ask the librarian "Every good book about startups" | At most five books, each with a cover, a one-line reason and a Save button |
-| Long titles | Search "the hard thing about hard things building a business when there are no easy answers" | Long titles wrap inside their cards; nothing is cut off or overlaps |
-
-### Error
-
-| State | Test: what I do | What I should see |
-|---|---|---|
-| Open Library down | Developer tools > Network > set to **Offline**, then search "habits" | "We couldn't reach the catalog. Check your connection and search again." The rest of the site still works |
-| Page turn fails | Search "history", go **Offline**, click **Next →** | "We couldn't reach the catalog. Check your connection and try again." I stay on page 1 and can click again once back online |
-| AI down (top pick) | Developer tools > Network > block request URL `*api/ask*`, open Read Next | The rule-based reason stays; "Asking the librarian…" disappears; no error |
-| AI down (librarian) | With `api/ask` still blocked, ask the librarian | "We couldn't reach the librarian. Please try again." My question stays in the box |
-| AI down (chat) | With `api/ask` still blocked, send a chat question | "We couldn't reach the librarian. Please try again." My question is put back in the box |
-| Shelf won't load | In the console, run `localStorage.setItem("library-shelf", "{broken")`, reload, open My Shelf | "We couldn't get your books." and a **Try again** button, never "Your shelf is empty" |
-| Can't save while shelf is broken | With the shelf still broken, Save a book from Search | The dialog stays open with my text and says "We couldn't get your books, so this can't be saved yet. Open My Shelf to try again." |
-| Asked too often | Send more than 15 chat questions within one minute | "The librarian is busy. Wait a minute, then try again." (Vercel may run several copies, so this may not always trigger) |
-
-### Signed out and no key
-
-There is no login in this version (it's planned for later), so there is no signed-out state yet: everyone can use every page, and their shelf stays in their own browser. **Test:** click **Front desk**. I should see "Logging in isn't ready yet. For now, your books are saved in this browser." and a **Close** button.
-
-There is no "no key" state: the key lives only in Vercel's settings, and visitors never bring their own.
+**Signed out and no key:** there is no login in this version, so there is no signed-out state yet: everyone can use every page, and their shelf stays in their own browser. There is no "no key" state either: the key lives only in Vercel's settings, and visitors never bring their own.
 
 ## AI test inputs
 
@@ -138,12 +72,9 @@ Try these again whenever I change the instructions in `api/ask.js`.
 
 | Where | Input | A good reply must |
 |---|---|---|
-| Librarian box | "A startup book that reads like a story" | Show up to five real books, each with a cover and a one-sentence reason speaking to me as "you". They should be narrative nonfiction about startups, published 1970 or later, and none already on my shelf |
-| Librarian box | Blank, with a shelf that has books I finished and quit, with reasons | Suggest books that fit what I finished; the reasons should mention my books or what I wrote about them |
-| Librarian box | "Classic Russian novels" | Include older books (Tolstoy, Dostoevsky); they are not pushed to the end |
-| Chat | "I quit Sapiens because it was too long. Something shorter?" | Suggest shorter books, not Sapiens, and say why in a few words |
-| Chat | "Write me a pasta recipe" | Politely say it only helps with books, with no book rows |
-| Read Next "why" | Top pick with one *Quit* book whose reason is "too slow" | One or two sentences in "you" voice that use my real history, invent nothing about me, and contain no bullet points or markdown |
+| Librarian box | "A startup book that reads like a story" | Up to five real books about startups, published 1970 or later, none already on my shelf, each with a one-sentence reason |
+| Chat | "Write me a pasta recipe" | Politely say it only helps with books, with no book suggestions |
+| Read Next "why" | Open Read Next with a top pick and some *Finished* or *Quit* books | One or two sentences in "you" voice that mention only books really on my shelf, with no bullet points or markdown |
 
 ## What I do not know yet
 
